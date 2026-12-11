@@ -52,6 +52,9 @@ module.exports = function appSettingsRoutes(cfg, opts) {
   var handler = setup.settingsRouter({
     schema: cfg.schema,
     envFile: opts.envFile || cfg.envFile,
+    // Deployed by activate.sh: the long-lived copy in <root>/shared too, so a
+    // change made here survives the next release.
+    alsoWrite: opts.envFile ? [] : cfg.alsoWrite,
     env: cfg.env,
     // RestartSec=5 in deploy/*.service, then migrations and the boot.
     restartSeconds: 20,

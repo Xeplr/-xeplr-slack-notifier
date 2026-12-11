@@ -1,0 +1,32 @@
+# CI for xeplr-slack-notifier: on every push and pull request — no known vulnerability,
+# the pages check (ui/pages.json), the UI builds, and the API's tests when it
+# has some. Deploying is the Deploy workflow's (deploy.yml).
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install
+        run: |
+          npm ci --prefix api --no-audit --no-fund
+          npm ci --prefix ui --no-audit --no-fund
+      - name: No known vulnerabilities
+        run: |
+          npm audit --prefix api --audit-level=low
+          npm audit --prefix ui --audit-level=low
+      - name: Pages check
+        run: npx --prefix ui xeplr-factory pages ui --check
+      - name: UI builds
+        run: npm run build --prefix ui
+      - name: API tests
+        run: npm test --prefix api --if-present

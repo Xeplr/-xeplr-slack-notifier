@@ -1,5 +1,10 @@
-# xeplr-slack-notifier — the api service. Copy to /etc/systemd/system/xeplr-slack-notifier-api.service,
-# change the paths and user if yours differ, then:
+# xeplr-slack-notifier — the api service, as <instance>-api (xeplr-slack-notifier-api, or e.g.
+# xeplr-slack-notifier-dev-api for a second copy on the same server).
+#
+# Rendered by install.sh — the @@…@@ names are filled in with the release's
+# folder, the user and the instance — and put in place by activate.sh. Not
+# using activate.sh? Fill them in by hand, copy to
+# /etc/systemd/system/xeplr-slack-notifier-api.service, then:
 #   systemctl daemon-reload && systemctl enable --now xeplr-slack-notifier-api
 #
 # Restart=always IS PART OF HOW SETTINGS WORK. The setup page and the App
@@ -7,19 +12,25 @@
 # starts the service again into the new settings (RestartSec, then the boot —
 # the App settings page tells people about 20 seconds).
 [Unit]
-Description=xeplr-slack-notifier: the API (and, until it is set up, the setup page)
-After=network-online.target postgresql.service redis-server.service
+Description=@@INSTANCE@@: the API (and, until it is set up, the setup page)
+After=network-online.target postgresql.service redis-server.service @@INSTANCE@@-auth.service
+Wants=network-online.target
 
 [Service]
 Type=simple
-User=xeplr-slack-notifier
-Group=xeplr-slack-notifier
-WorkingDirectory=/srv/xeplr-slack-notifier/api
+User=@@USER@@
+WorkingDirectory=@@BUNDLE_DIR@@/api
 Environment=NODE_ENV=production
 ExecStart=/usr/bin/env node bin/www
 Restart=always
 RestartSec=5
+# Migrations run at startup, and a cold database on a fresh machine can take
+# longer than systemd's 90s default.
+TimeoutStartSec=600
 PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=@@INSTANCE@@-api
 
 [Install]
 WantedBy=multi-user.target

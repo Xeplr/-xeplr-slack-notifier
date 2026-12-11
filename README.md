@@ -124,22 +124,41 @@ locally (`ui/vite.config.js`, from `ui/.env`), nginx in production.
 
 ### Production
 
+**Deploying is `deploy/`** — the same three scripts as Xeplr Analytics:
+`deploy/bundle.sh` builds a zip, its `activate.sh` installs it on the server
+beside the earlier releases, switches the services, health-checks and rolls
+back if it does not come up. `.github/workflows/deploy.yml` runs both: a push
+to `develop` deploys the dev copy, `main` deploys production from the Actions
+tab. It needs `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_SSH_KEY` as GitHub
+secrets. The ports come from the repository variables `API_PORT` / `AUTH_PORT`
+(`API_DEV_PORT` / `AUTH_DEV_PORT` for the dev copy) and are written into the
+server's env file; unset, the file keeps its own, and a first deploy takes
+`19162` / `19161`. The whole list, the server's layout and doing
+it by hand are in **[`deploy/README.md`](deploy/README.md)**.
+`.github/workflows/ci.yml` checks every push: no known vulnerability, the
+pages check, the UI build, the API's tests.
+
 **Settings never fail a deploy** (`@xeplr/setup`, `api/setup.schema.js`).
-Start the two services with the units in `deploy/` (`api.service`,
+The two services run from the units in `deploy/` (`api.service`,
 `auth.service` — `Restart=always`, `NODE_ENV=production`). With no
 `api/production.env` yet — or one missing something only a person knows —
 the API does not exit: it serves **the setup page** on its own port
 (`https://<domain>/setup`, or `http://127.0.0.1:19162/setup`), behind a
-one-time code written to `api/SETUP_CODE` (read it on the server; it is never
-printed). The page asks for the database server and password, the database
-names, the data folder, the Super Admin's email and the domain; everything
-else is generated or worked out — the encryption key, the sign-in secret, the
-encrypted logins, the email links, and the first Super Admin password (in
-`api/FIRST_LOGIN`, never printed). Saving writes `api/production.env`, the
+one-time code written to `api/SETUP_CODE` (deployed by `deploy.yml`, the
+run's summary shows it; it is never in a log). The page asks for the database
+server and password, the database names, the data folder, the domain, and
+the Super Admin's email and password — chosen there, so you sign in with
+them straight after; everything else is generated or worked out — the
+encryption key, the sign-in secret, the encrypted logins, the email links.
+Saving writes `api/production.env`, the
 services restart into it, and the API makes its databases. The sign-in
 service waits meanwhile instead of crash-looping. The API's port
 (`XEPLR_SLACK_NOTIFIER_PORT`) must be in the file (or the unit's environment) for the
 page to be reachable: copy `api/production.env.example` as a start.
+Deployed by `activate.sh`, the settings live in `<root>/shared/production.env`
+(made from that example on the first deploy, with the data, log and upload
+folders beside it), the setup code in `<root>/shared/SETUP_CODE`, and both outlive
+every release.
 
 Mail (`SMTP_*`) is a feature: missing, the app runs and only the Super Admin
 can get in; `GET /setup/status` says what it needs.
@@ -150,12 +169,13 @@ changeable there; secrets show only *set*; every live check (the database
 login) must pass; every change is recorded in `settings_audit` (names only,
 never values); then both services restart into it.
 
-Build the UI (`cd ui && npm run build`) and let nginx serve it and route the paths:
+nginx serves the built UI and routes the paths (`deploy/nginx.conf.example`
+is the whole site, ready to copy):
 
 ```nginx
 server {
   server_name app.example.com;
-  root /srv/xeplr-slack-notifier/ui/dist;
+  root /srv/xeplr-slack-notifier/current/ui;
 
   location /auth/api/     { proxy_pass http://127.0.0.1:19161; }
   location /api/          { proxy_pass http://127.0.0.1:19162; }

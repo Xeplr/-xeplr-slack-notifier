@@ -1,5 +1,10 @@
-# xeplr-slack-notifier — the auth service. Copy to /etc/systemd/system/xeplr-slack-notifier-auth.service,
-# change the paths and user if yours differ, then:
+# xeplr-slack-notifier — the sign-in service, as <instance>-auth (xeplr-slack-notifier-auth, or e.g.
+# xeplr-slack-notifier-dev-auth for a second copy on the same server).
+#
+# Rendered by install.sh — the @@…@@ names are filled in with the release's
+# folder, the user and the instance — and put in place by activate.sh. Not
+# using activate.sh? Fill them in by hand, copy to
+# /etc/systemd/system/xeplr-slack-notifier-auth.service, then:
 #   systemctl daemon-reload && systemctl enable --now xeplr-slack-notifier-auth
 #
 # Restart=always IS PART OF HOW SETTINGS WORK. The setup page and the App
@@ -7,19 +12,22 @@
 # starts the service again into the new settings (RestartSec, then the boot —
 # the App settings page tells people about 20 seconds).
 [Unit]
-Description=xeplr-slack-notifier: sign-in (@xeplr/auth)
+Description=@@INSTANCE@@: sign-in (@xeplr/auth)
 After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
 
 [Service]
 Type=simple
-User=xeplr-slack-notifier
-Group=xeplr-slack-notifier
-WorkingDirectory=/srv/xeplr-slack-notifier/api
+User=@@USER@@
+WorkingDirectory=@@BUNDLE_DIR@@/api
 Environment=NODE_ENV=production
 ExecStart=/usr/bin/env node bin/auth.js
 Restart=always
 RestartSec=5
 PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=@@INSTANCE@@-auth
 
 [Install]
 WantedBy=multi-user.target

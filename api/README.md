@@ -22,11 +22,12 @@ The API (`@xeplr/base-apis`) and the sign-in service (`@xeplr/auth`), with this 
 |---|---|
 | `development.env` | every setting — ports, the encrypted connection, `REDIS_PREFIX`, secrets, the super admin, email |
 | `env.required.js` | the settings that must be present — every library's own `requiredEnv` spread in |
-| `setup.schema.js` | how each of those gets its value (`@xeplr/setup`): generated (keys, the first Super Admin password → `FIRST_LOGIN`), worked out (the encrypted logins from `DB_HOST`/`DB_PASSWORD`, the email links from `SERVER_NAME`, `AUTH_URL`), or asked on the setup page; mail (`SMTP_*`) is the `email` feature — missing means off, not a stopped app |
+| `setup.schema.js` | how each of those gets its value (`@xeplr/setup`): generated (keys), worked out (the encrypted logins from `DB_HOST`/`DB_PASSWORD`, the email links from `SERVER_NAME`, `AUTH_URL`), or asked on the setup page (the Super Admin's email and password among them); mail (`SMTP_*`) is the `email` feature — missing means off, not a stopped app |
 | `bin/www`, `bin/auth.js` | the API and the sign-in service: setup mode / wait for setup; in production `bin/auth.js` restarts when the env file changes (`restartOnChange`) |
 | `/api/connections` (in `app.js`) | **Saved connections** — `@xeplr/connections`' router with its catalog, behind the member gate: list, add, edit, test, remove. Table `connection_info` in this app's database (its migrations run before `migrations/`), logins sealed with `ENCRYPTION_KEY`. Admins manage, Editors may see and test (`node_modules/@xeplr/connections/migrations-auth`, in `XEPLR_AUTH_MIGRATIONS`). `workflow.js` gives `resolveConnection` to jobs and the workflow engine: a step's `connectionInfoId` becomes the login for that call only |
 | `routes/appSettings.js` | **App settings** — `/api/app-settings` (`@xeplr/setup` `settingsRouter`): Super Admin only (`requireApi` + role), audited into `settings_audit` (`migrations/0002`), names only; restarts the API (exit 75) |
-| `../deploy/*.service` | systemd units, `Restart=always` — how a saved setting takes effect |
+| `../deploy/*.service` | systemd units, `Restart=always` — how a saved setting takes effect; rendered per release by `../deploy/install.sh` |
+| `../deploy/` | `bundle.sh` → a zip; on the server its `activate.sh` installs, switches, health-checks, rolls back (`../deploy/README.md`). Under it the settings are `<root>/shared/production.env`, which `setup.schema.js` `config()` writes too (`alsoWrite`) |
 | `app.js` | the Express app: the auth gate, and the routes |
 | `routes/index.js` | this app's own routes — every data address under `/api` |
 | `lib/notifier.js` | the notifier's part: its one workflow (`keepWorkflow` at start: a call → `notify`), the hook source (a hook id → the notification, its API key and secret's hash, its lines with their designs and senders), new keys and secrets, samples for the designer, what uses a design. Senders post to `@xeplr/workflow-api`'s `POST /api/workflow/public/hooks/:hookId` (public: `publicPaths` in `app.js`) |
@@ -44,7 +45,7 @@ The API (`@xeplr/base-apis`) and the sign-in service (`@xeplr/auth`), with this 
 
 ## Settings to know
 
-On a server none of these is typed by hand: the setup page asks what only a person knows, the rest is generated or worked out, and **App settings** changes them later (Super Admin). `SETUP_CODE` and `FIRST_LOGIN` (beside the env file, 0600) hold the setup code and the first Super Admin password — never printed.
+On a server none of these is typed by hand: the setup page asks what only a person knows, the rest is generated or worked out, and **App settings** changes them later (Super Admin). `SETUP_CODE` (beside the env file, 0600; in `<root>/shared/` when deployed) holds the setup page's one-time code — never in a log; a deploy's run summary shows it. The Super Admin's password is chosen on the setup page.
 
 
 | Setting | |

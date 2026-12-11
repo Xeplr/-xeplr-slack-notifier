@@ -21,6 +21,7 @@
  *
  *   config(apiDir, env) → { schema, envFile, codeFile, title }
  */
+var fs = require('fs');
 var path = require('path');
 var setup = require('@xeplr/setup');
 
@@ -56,13 +57,13 @@ function about(encrypt, decrypt) {
       locked: 'Encrypts the stored database logins: a new key would make every one of them unreadable.' },
     AUTH_JWT_SECRET: { kind: 'generated', generate: 'hex', secret: true, label: 'Sign-in token secret',
       locked: 'Signs every sign-in: made once and kept.' },
-    AUTH_SUPER_ADMIN_PASSWORD: { kind: 'generated', generate: 'password', secret: true, label: 'Super Admin password',
-      locked: 'Used once, to make the first Super Admin. Change the password from the account menu instead.',
-      // Never printed: a deploy's output ends up in logs.
-      note: { file: 'FIRST_LOGIN', label: 'The first sign-in', text: function(pw, v) {
-        return 'Super Admin: ' + (v.AUTH_SUPER_ADMIN_EMAIL || '(AUTH_SUPER_ADMIN_EMAIL)') + '\n' +
-          'Password:    ' + pw + '\n\nChange it after the first login, then delete this file.\n';
-      } } },
+    // CHOSEN on the setup page, next to the email — so whoever sets the app up
+    // signs in straight after, with nothing to read off the server. (Kept in
+    // the env file like every setting: mistyped, it can be read there.)
+    AUTH_SUPER_ADMIN_PASSWORD: { secret: true, label: 'Super Admin password',
+      help: 'The first sign-in, with the email above. At least 10 characters — change it after the first login.',
+      validate: function(v) { return v.length < 10 ? 'at least 10 characters' : null; },
+      locked: 'Used once, to make the first Super Admin. Change the password from the account menu instead.' },
 
     DB_HOST: { input: true, label: 'Database server', help: 'The Postgres server every database of this app lives on, e.g. 127.0.0.1.' },
     DB_PORT: { input: true, optional: true, label: 'Database port', help: 'Empty means 5432.' },
@@ -125,16 +126,29 @@ function schemaFor(env, required, encrypt, decrypt) {
   });
 }
 
-/** This process's schema and env file: <api>/<NODE_ENV>.env, the code file beside it. */
+/**
+ * This process's schema and env file: <api>/<NODE_ENV>.env, the code file beside it.
+ *
+ * DEPLOYED BY deploy/activate.sh the api runs from <root>/releases/<bundle>/api,
+ * and a new release replaces that folder. The long-lived settings are
+ * <root>/shared/production.env (activate.sh copies it into each release), so
+ * the setup page and App settings write there too (alsoWrite) — otherwise the
+ * next deploy would bring back the settings from before — and the setup code
+ * goes in shared/, where activate.sh says to look.
+ */
 function config(apiDir, env, opts) {
   opts = opts || {};
   env = env || process.env;
   var crypto = opts.crypto || require('@xeplr/utils/isomorphic/crypto');
   var envFile = path.join(apiDir, (env.NODE_ENV || 'development') + '.env');
+  var releases = path.dirname(path.dirname(path.resolve(apiDir)));
+  var shared = path.join(path.dirname(releases), 'shared');
+  var underActivate = path.basename(releases) === 'releases' && fs.existsSync(path.join(shared, 'production.env'));
   return {
     schema: schemaFor(env, opts.required || require('./env.required.js'), crypto.encrypt, crypto.decrypt),
     envFile: envFile,
-    codeFile: path.join(apiDir, 'SETUP_CODE'),
+    alsoWrite: underActivate ? [path.join(shared, 'production.env')] : [],
+    codeFile: path.join(underActivate ? shared : apiDir, 'SETUP_CODE'),
     title: 'xeplr-slack-notifier'
   };
 }

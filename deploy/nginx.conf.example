@@ -1,0 +1,33 @@
+# xeplr-slack-notifier — an example nginx site. Nothing installs it: copy it to
+# /etc/nginx/conf.d/xeplr-slack-notifier.conf, set server_name and root, then:
+#   sudo nginx -t && sudo systemctl reload nginx
+# and add TLS: sudo certbot --nginx -d app.example.com
+#
+# root is <root>/current/ui — activate.sh moves `current` to the release that
+# is serving, so nginx never needs changing on a deploy. The ports are the
+# ones in <root>/shared/production.env (XEPLR_SLACK_NOTIFIER_PORT, AUTH_PORT): change
+# them here too if you change them there (a second copy has its own, +10).
+#
+# /setup is the setup page (first deploy) and /setup/status. proxy_buffering
+# off lets live updates through as they happen. client_max_body_size: nginx
+# refuses bodies over 1 MB unless told — files people attach go to /api.
+
+server {
+    listen 80;
+    server_name app.example.com;
+
+    root /srv/xeplr-slack-notifier/current/ui;
+
+    location /auth/api/ { proxy_pass http://127.0.0.1:19161; }
+    location /api/ {
+        proxy_pass http://127.0.0.1:19162;
+        proxy_buffering off;
+        client_max_body_size 50m;
+    }
+    location = /health  { proxy_pass http://127.0.0.1:19162; }
+    location = /whoami  { proxy_pass http://127.0.0.1:19162; }
+    location /setup     { proxy_pass http://127.0.0.1:19162; }
+
+    # The React app's own pages: a refresh on /tasks still loads the app.
+    location / { try_files $uri /index.html; }
+}
