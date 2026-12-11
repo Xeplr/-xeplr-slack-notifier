@@ -38,11 +38,22 @@ The app itself holds the forms (`api/screens/`), the menus, and
 
 ### Set it up
 
+**Home** shows the three things a notification needs, in order: where messages
+go (Slack), what they say (designs) and when they are sent (notifications).
+Each tile says what is saved already, has a "＋ New" for each kind, and the
+first one with nothing yet is marked as the next to do.
+
+You never have to leave a form to make what it needs. In a line, the
+**Design** dropdown has **＋ New text design** and **＋ New Slack design**,
+which open the designer in a popup. **Post to** has **＋ New webhook** and
+**＋ New bot**, which open the Slack connection form. What you save there is
+picked in the line.
+
 1. **Make a Slack app** at api.slack.com/apps → *From scratch*. Under **OAuth & Permissions** give the bot `chat:write`, `chat:write.public`, `channels:read` and `groups:read`, then **Install to Workspace** and copy the *Bot User OAuth Token*.
 2. **Settings → Connections → New → Slack**: paste the token; **Test** says which workspace and bot it is. (Or choose *Incoming webhook* and paste its address: it posts into its one channel, no app permissions needed.)
 3. **Designs → + New** (a text message, or a Slack one): paste what the sender posts as the sample (or wait for its first call and pick it under *Use a call a sender made…*), add blocks, **Save**, **Send a test** to a channel.
-4. **Notifications → + New**: a name, **Save**. Open it: *Where senders post* has the address and the API key; press **New secret** and copy the secret it shows.
-5. On the notification, **Lines → + New**: the design, who sends it, the channel (type part of its name and pick it), and *only when* if it should not go every time.
+4. **Notifications → + New**: a name, **Save**. Open it: *Where senders post* has the address and the API key; press **New secret** (beside Save) and copy the secret it shows.
+5. On the notification, **Lines → + New**: the design, who sends it, where it posts (**Post to**: type part of a channel's or webhook's name and pick it), and *only when* if it should not go every time.
 6. Give the sender the address, the key and the secret. Each call is on **Calls**.
 
 A private channel needs the bot invited first (`/invite @your-bot`); a public one does not.
@@ -192,7 +203,7 @@ Every one of these checks the same sign-in token, so one login covers them all.
 
 - **Sign-in** — login, register, password reset, profile, and the admin screens for users, roles and permissions (`@xeplr/auth`, `@xeplr/ui-account`).
 - **The notifier** — Notifications, Designs and Calls in the side rail (above). The forms are screens; the designers are `@xeplr/ui-factory`'s (`TextDesignerPage`, `SlackDesignerPage`); the Calls and Designs lists are function-fed lists named in `api/functions/slack.js` (the libraries' `runsList` and `designFunctions`); sending is the notifier's one workflow (`api/lib/notifier.js`), its step `notify`.
-- **Tasks** — a sample built from screens: a list, and a form it opens on a page of its own, saved into an ordinary `tasks` table. The form is filled in over three steps and uses every control there is — text, a dropdown, radio buttons, a tick box, a date, a date and time, several tags at once, and a file.
+- **Home** — three tiles, Slack, designs and notifications: a screen (`home_board`) whose tiles are filled in by `ui/src/pages/Home.jsx`.
 - **App settings** — in the settings menu, for Super Admin: every setting the install runs with (its env file), changed in place; the app restarts into the change, and every change is recorded (`@xeplr/setup`, `@xeplr/ui-setup`). Before the first setup the API serves a setup page instead — see Production.
 - **Connections** — in the settings menu, for admins: the systems this app reads from and writes to — a Google Sheet (upload the Google key file; it says which address to share each sheet with), a Shopify store, a database, another system's API, an S3 bucket. "Add a connection" asks *what* first, then only that type's fields; passwords and keys are stored encrypted and never shown again. A flow step or a job names a saved connection and gets its login only while it runs (`@xeplr/connections`, `@xeplr/ui-connections`).
 - **Configure UI** — in the settings menu, for Super Admin: every form (make one, design it, publish it, add it to the side rail), every flow (screens one after another — each screen's events, and where it goes next) and the side rail itself (rename, reorder, hide).
@@ -252,7 +263,7 @@ A screen's **controls** name functions too, each picked from a dropdown in the d
 
 Every step of building the app — which are clicks, which need a function, and a recipe for each — is in **`BUILDING.md`**.
 
-`api/functions/index.js` registers two to start from: `tidyTaskTitle` (Tasks' `beforeSave`) and `byPriority` (a `decide`). A screen that names a function nobody registered is refused when it is published, by name.
+`api/functions/index.js` also registers `tidyTaskTitle` and `byPriority`, left from the Tasks sample: the Tasks pages are gone, but its table and rows are kept. A screen that names a function nobody registered is refused when it is published, by name.
 
 ## Rules this app follows
 

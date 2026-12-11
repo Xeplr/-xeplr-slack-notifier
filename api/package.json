@@ -18,25 +18,25 @@
     "test": "node --test --test-timeout=60000 test/*.test.js"
   },
   "dependencies": {
+    "@xeplr/actions": "^2.9.0",
     "@xeplr/auth": "^1.5.3",
     "@xeplr/base-apis": "^3.3.0",
-    "@xeplr/db": "^1.1.0",
-    "@xeplr/factory": "^3.6.0",
     "@xeplr/connections": "^0.3.0",
-    "@xeplr/ui-factory": "^1.29.1",
+    "@xeplr/db": "^1.1.0",
+    "@xeplr/factory": "^3.7.0",
+    "@xeplr/jobs": "^3.1.0",
+    "@xeplr/setup": "^0.2.0",
+    "@xeplr/ui-factory": "^1.30.0",
     "@xeplr/utils": "^2.3.0",
+    "@xeplr/workflow-api": "^3.3.0",
+    "@xeplr/workflow-engine": "^5.2.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.0",
     "multer": "^2.0.2",
-    "nodemailer": "^10.0.2",
-    "@xeplr/actions": "^2.9.0",
-    "@xeplr/workflow-api": "^3.3.0",
-    "@xeplr/workflow-engine": "^5.2.0",
-    "@xeplr/jobs": "^3.1.0",
-    "@xeplr/setup": "^0.2.0"
+    "nodemailer": "^10.0.2"
   },
   "devDependencies": {
-    "dotenv-cli": "^8.0.0",
-    "@xeplr/cli": "^0.3.8"
+    "@xeplr/cli": "^0.3.8",
+    "dotenv-cli": "^8.0.0"
   }
 }

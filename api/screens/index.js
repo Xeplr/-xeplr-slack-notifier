@@ -5,10 +5,10 @@
 // ("tasks"), one column per field.
 //
 // On startup (bin/www) every screen here that has never been published is
-// published — which creates its table. After that the DATABASE holds the
-// design: change it in the app's Configure UI → Forms, where Publish changes the
-// table to match. Editing a .screen.json later changes nothing for an
-// already-published screen.
+// published — which creates its table. One published already is updated from
+// its file only while nobody has changed it in Configure UI → Forms; once a
+// person has, the DATABASE holds the design and the file changes nothing
+// (@xeplr/factory publishScreens).
 //
 // ADD ONE: follow "Create a new UI" in the project's CLAUDE.md — or ask Claude
 // to, with the prompt there. Every form's folder holds the same files:
@@ -36,7 +36,10 @@ module.exports = {
     require('./notification_line/notification-line-edit.screen.json'),
     require('./notification_line/notification-line-list.screen.json'),
     require('./slack_design/slack-design-board.screen.json'),
-    require('./call/call-board.screen.json')
+    require('./call/call-board.screen.json'),
+    // Home: the three things a notification needs, as tiles (ui/src/pages/Home.jsx
+    // hands in what each holds and its "＋ New" ways in).
+    require('./home/home-board.screen.json')
   ],
 
   // How each table's values are shaped — see task/task.model.js.

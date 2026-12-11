@@ -1,7 +1,7 @@
 # xeplr-slack-notifier
 
 An xeplr app: `api/` (Node, @xeplr/base-apis, sign-in by @xeplr/auth) and `ui/` (React + Vite, @xeplr/ui-account).
-Forms are **screens** made with @xeplr/ui-factory and served by @xeplr/factory. The sample is **Tasks**.
+Forms are **screens** made with @xeplr/ui-factory and served by @xeplr/factory. Home is three tiles (Slack, designs, notifications). The Tasks sample's pages are gone; its screens, functions, table and rows stay on the server (prod data — never drop them).
 
 Read `api/node_modules/@xeplr/ui-factory/AUTHORING.md` for what screens, functions, front-end hooks and models mean. This file says where they go in **this** app.
 
@@ -21,14 +21,14 @@ Built from libraries; this app holds only configuration. A sender POSTs JSON to 
 - `api/functions/slack.js` — names the screens' functions: own `notificationBeforeSave` (hook id and API key minted once, never from the form; keeps `secretHash`), `newNotificationSecret` (button: new secret shown once in the message, only its hash stored), `notificationAddress` (address, API key, header names), `notificationLineBeforeSave` (channel typed → `@xeplr/connections` `slackChannels.pick`), `payloadPaths`; libraries' `slackChannels` (suggest, fills `slackChannelId`/`slackConnectionId`), `textDesignList`/`removeTextDesign` and `designList`/`removeDesign` (`@xeplr/factory` `designFunctions({ kind: 'text' })` / `({ kind: 'slack' })`), `callList`/`resendCall` (`@xeplr/workflow-api` `runsList`; `row` writes `linesText`).
 - `api/app.js` — `factory.router({ access, samples })` also serves the text and Slack designers (`/api/factory/text/…`, `/api/factory/slack/…`; `samples` = `notifier.recentCalls`); `publicPaths` has `/api/workflow/public/hooks`.
 - `api/bin/www` — factory's migrations make `factory_designs` (the designs) before screens publish; `notifier.start()` after workflow; lists the `slack` connection type (off in `@xeplr/connections` unless listed).
-- `api/screens/notification`, `notification_line` — forms; `slack_design` (board over `factory_designs`: node `textList` = text designs, node `list` = Slack designs), `call` (board with no table: rows are runs).
+- `api/screens/home` — `home_board` (tiles). `api/screens/notification`, `notification_line` — forms (the line's `designId` and `channel` carry `addNew`; New secret's buttons are `place: footer`); `slack_design` (board over `factory_designs`: node `textList` = text designs, node `list` = Slack designs), `call` (board with no table: rows are runs).
 - `api/migrations-auth/0007_slack.sql` — the three menus (and the old designer rows, stale but harmless). The designer's apis rows: `@xeplr/factory/migrations-auth` (0007), in `XEPLR_AUTH_MIGRATIONS` (`setup.schema.js`, `production.env.example`).
-- UI: `Notifications.jsx` / `EditNotification.jsx`, `Designs.jsx`, `Calls.jsx` (screens); `DesignEditor.jsx` (web only, `kind` prop: `TextDesignerPage` over `api/text.js` = `createTextApi` at `/designs/text/:id`, `SlackDesignerPage` over `api/slack.js` = `createSlackApi` at `/designs/:id`; `Designs.jsx` picks by the list's `node.id`).
+- UI: `Home.jsx` (screen `home_board`: tiles with counts from the connections/factory routes, "＋ New" actions, `next`); `src/creators.jsx` (`lineCreators`: the line form's "＋ New" — `textDesign`/`slackDesign` open the designers in a popup, `slackConnection` is `@xeplr/ui-connections` `NewConnectionPage`; a webhook is picked by its label, a bot gives nothing back so the person types a channel); `Notifications.jsx` / `EditNotification.jsx`, `Designs.jsx`, `Calls.jsx` (screens); `DesignEditor.jsx` (web only, `kind` prop: `TextDesignerPage` over `api/text.js` = `createTextApi` at `/designs/text/:id`, `SlackDesignerPage` over `api/slack.js` = `createSlackApi` at `/designs/:id`; `Designs.jsx` picks by the list's `node.id`).
 
 To change… a block or a format → `@xeplr/ui-factory` `slack.js` / `text.js`; how a line is sent → `@xeplr/actions` `notify` and its sender (`notify-slack`; a new sender = `registerSender`, then an option in the line form's `sender` dropdown); what a call is sent with → `lib/notifier.js` `hookSource`; a Calls column → `runsList`'s `row` in `functions/slack.js` + the screen; a form → its screen JSON, then publish (Configure UI → Forms).
 
 Traps:
-- Published screens live in the DB: editing a `.screen.json` changes nothing until it is published again.
+- Published screens live in the DB. Editing a `.screen.json` reaches it on restart only if nobody published or drafted that screen in Configure UI since (`@xeplr/factory` `publishScreens`); otherwise publish it there.
 - A line's link field (`notificationId`) is filled by the sub-table (`params` + `{params.notificationId}`); keep both or the popup asks for it.
 - Never post to the real Slack from a test: `test/notifier.test.js` points the `slack` type's `endpoint.api`/`endpoint.webhooks` at a local server.
 - Never add send, hook or calls-log code here: it belongs in the library that owns it (see the README's table).
@@ -39,11 +39,11 @@ Test: `cd api && npm test` — `notifier.test.js` (own DBs `xeplr_slack_notifier
 
 ## Create a new UI
 
-A new UI is a **form**: a list, and an add / edit form it opens — on a page of its own (like Tasks) or in a popup — saved in its own table. Use the singular for `<form>` (`farming_department`), the plural for the page (`FarmingDepartments`).
+A new UI is a **form**: a list, and an add / edit form it opens — on a page of its own (like Notifications) or in a popup — saved in its own table. Use the singular for `<form>` (`farming_department`), the plural for the page (`FarmingDepartments`).
 
 Create every file below — the front-end hooks and the model run the defaults (`super`) until the request needs more, and the server functions file registers nothing until it does.
 
-1. **The spec** — `api/screens/<form>/<form>.entity.json`: the name and the fields in reading order. Copy `api/screens/task/task.entity.json`; the format is "The entity spec" in AUTHORING.md. A dropdown on another form's table needs that form to exist first. **Use the ready-made fields** for email, phone, website, LinkedIn, age, date of birth, gender, country, amount, percentage, yes/no and postal code — `"type": "email"` and so on ("Choosing controls" in AUTHORING.md): they bring the keyboard, format check and options with them, so don't write those by hand.
+1. **The spec** — `api/screens/<form>/<form>.entity.json`: the name and the fields in reading order. Copy `api/screens/task/task.entity.json` (the old Tasks sample, kept because it uses every field type); the format is "The entity spec" in AUTHORING.md. A dropdown on another form's table needs that form to exist first. **Use the ready-made fields** for email, phone, website, LinkedIn, age, date of birth, gender, country, amount, percentage, yes/no and postal code — `"type": "email"` and so on ("Choosing controls" in AUTHORING.md): they bring the keyboard, format check and options with them, so don't write those by hand.
 2. **Screens + server files** — from `api/`:
    ```sh
    npx xeplr-factory screens screens/<form>/<form>.entity.json -o screens/<form> --no-pages
@@ -52,11 +52,11 @@ Create every file below — the front-end hooks and the model run the defaults (
    ```
    Writes `<form>-list.screen.json`, `<form>-edit.screen.json`, `<form>.functions.js` (server functions, none registered yet), `<form>.model.js` (server model).
 3. **Register them** in `api/screens/index.js`: both screens in `documents` (edit before list), `require('./<form>/<form>.model')` in `models`; and in `api/functions/index.js`, `require('../screens/<form>/<form>.functions')`.
-4. **The form's page, with the front-end hooks** — `ui/src/pages/Edit<Form>.jsx`: copy `EditTask.jsx`; rename `TaskHooks` → `<Form>Hooks`, `taskHooks` → `<form>Hooks`, `'task_edit'` → `'<form>_edit'`. Keep every method calling `super`.
-5. **The list's page** — `ui/src/pages/<Forms>.jsx`: copy `Tasks.jsx`; load `'<form>_list'`, import `<form>Hooks` from `./Edit<Form>.jsx`, drop `TasksHelp`.
-6. **Route and side-rail item** — `ui/src/App.jsx`: import the list page, add `<Route path="/<forms>" element={<Forms />} />` next to `/tasks`, and a `drawerItems` entry `{ key: '<Forms>', icon, path: '/<forms>', clickHandler }` — by **key**, with an **icon** (a collapsed rail shows icons only) and the **path** (so the rail marks it as the current page). Never write the label in code.
+4. **The form's page, with the front-end hooks** — `ui/src/pages/Edit<Form>.jsx`: copy `EditNotification.jsx`; rename `NotificationHooks` → `<Form>Hooks`, `notificationHooks` → `<form>Hooks`, `'notification_edit'` → `'<form>_edit'`; drop `creators` unless the form has "＋ New" ways of its own. Keep every method calling `super`.
+5. **The list's page** — `ui/src/pages/<Forms>.jsx`: copy `Notifications.jsx`; load `'<form>_list'`, import `<form>Hooks` from `./Edit<Form>.jsx`.
+6. **Route and side-rail item** — `ui/src/App.jsx`: import the list page, add `<Route path="/<forms>" element={<Forms />} />` next to `/notifications`, and a `drawerItems` entry `{ key: '<Forms>', icon, path: '/<forms>', clickHandler }` — by **key**, with an **icon** (a collapsed rail shows icons only) and the **path** (so the rail marks it as the current page). Never write the label in code.
 7. **The menu row** — `api/migrations-auth/000N_<forms>_menu.sql` (next free number): copy `0002_tasks_menu.sql`, its `name` being the **key** spelled exactly as in `drawerItems` — an unknown key is dropped silently. Set `label` only if it should read differently; people can rename it later in Configure UI → Menu. Then, in `api/`: `npm run migrate:auth`, and restart the sign-in service.
-8. **Restart the API.** It publishes screens that were never published — creating the table — and logs `[api] published screens: <form>_edit, <form>_list`.
+8. **Restart the API.** It publishes screens that were never published — creating the table — and logs `[api] published screens: <form>_edit, <form>_list`. A shipped screen nobody has published or drafted since is updated from its file on restart (`updated screens:`); one a person changed is kept; a destructive change is refused and logged (`refused`).
 9. **Check** — open the page, New, fill in the form and press **Save**; it goes back to the list and the row is in the table.
 
 Then change only what the request asks for:
@@ -80,13 +80,13 @@ Then change only what the request asks for:
 
 ### The controls a field can be
 
-`text` (default), `textarea`, `number`, `date`, `datetime`, `checkbox`, `dropdown`, `radio`, `multiselect`, `file`, plus `stepper` and `label`. A screen can also hold controls that are not fields — `autocomplete`, `list`, `buttons`, `details`, `feed`, `table`, `subform`, `tiles` — see "Controls" in the ui-factory README. The sample uses every field type — read `api/screens/task/task.entity.json` for how each is written. Three are worth knowing about:
+`text` (default), `textarea`, `number`, `date`, `datetime`, `checkbox`, `dropdown`, `radio`, `multiselect`, `file`, plus `stepper` and `label`. A screen can also hold controls that are not fields — `autocomplete`, `list`, `buttons`, `details`, `feed`, `table`, `subform`, `tiles` — see "Controls" in the ui-factory README. The old Tasks spec uses every field type — read `api/screens/task/task.entity.json` for how each is written. Three are worth knowing about:
 
 - **`multiselect`** — several ids in ONE text column, comma separated, and an array in your code. An option's id may not contain a comma.
 - **`file`** — the column holds the **path**, never the file. Say which extensions (`"accept": ".pdf,.docx"`) and how large (`"maxSize": 10`, in MB); the API enforces both, by extension, and keeps the file in the company's own folder under `XEPLR_DATA_DIR` (`screens/<table>/`). Uploading needs `multer` in `api/` (already in package.json).
 - **`stepper`** — a journey across the top. Every other field says which step it is on (`"step": "Planning"`), and one without a `step` shows on every step. `step(ctx)` in the front-end hooks runs before each move: return `false` to stay, a step's key to go there, `ctx.disable(['planning'])` to rule steps out (struck through on the bar, passed over by Next and Back) and `ctx.enable()` to bring them back.
 
-**A list opens its form on a page or in a popup** — `"openIn": "page"` in the entity spec, or Configure UI → Forms → the list. A page needs `onOpenRecord` on the list's page (where to navigate) and `onDone` on the form's page (where Save and Cancel go back to): `Tasks.jsx` and `EditTask.jsx` show both, with routes `/tasks/new` and `/tasks/:id` in `App.jsx`.
+**A list opens its form on a page or in a popup** — `"openIn": "page"` in the entity spec, or Configure UI → Forms → the list. A page needs `onOpenRecord` on the list's page (where to navigate) and `onDone` on the form's page (where Save and Cancel go back to): `Notifications.jsx` and `EditNotification.jsx` show both, with routes `/notifications/new` and `/notifications/:id` in `App.jsx`.
 
 **Flows** — forms one after another, run by `@xeplr/workflow-api` INSIDE this API (bin/www starts it, workflow.js) in a database of its own (`DB_WORKFLOW`). Design them in Configure UI → Flows, never in code: a flow is data, reached through `/api/workflow/flows`, and walked at `/journey/<key>`. After a step, a flow goes to a screen, lets one of the app's `decide` functions choose, or finishes. Workflow follows this app's tenancy — it never creates companies or workspaces of its own. Its clock is `@xeplr/jobs`, started in the same place, in a database of its own (`DB_JOBS`): a flow's timed work — a Wait box running out, a reminder, a scheduled start — is a job; never add a timer of your own.
 
@@ -104,7 +104,7 @@ Replace the bold parts. Add behaviour in the same message if you want it — "a 
 
 - **Records live in real tables, one column per field — never JSON.** A screen's design is the only JSON, in the `factory_screens` table.
 - **Never rename a field that is already a column** — it would drop the column and its data. Add a new field instead.
-- A published screen's design lives in the **database**. Editing its `.screen.json` changes nothing afterwards: publish the change in Configure UI → Forms.
+- A published screen's design lives in the **database**. An edited `.screen.json` reaches it on restart only while nobody has changed that screen in Configure UI; otherwise publish the change there.
 - Every data address is under `/api` (a page and a data path must never collide). New routes go in `api/routes/index.js`, and `ui/vite.config.js` must proxy their prefix.
 - Designing and publishing are **Super Admin only** (`api/routes/access.js`); every other route checks the permission catalog.
 - **Saved connections are `@xeplr/connections`' (Settings → Connections), never a table or env var of this app's.** A step or job takes a `connectionInfoId`; `resolveConnection` (in `workflow.js`) gives it the login. A new kind of system is a connection TYPE added with `require('@xeplr/connections').configure({ add: [type] })` in `bin/www` — its fields draw the form with no UI code.

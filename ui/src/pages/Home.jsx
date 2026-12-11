@@ -1,77 +1,85 @@
-import { useEffect, useState } from 'react'
-import { authFetch, getUser } from '@xeplr/ui-account'
-
-// THE STARTER SCREEN — the equivalent of "Welcome to React".
+// HOME — the three things a notification needs, in the order they are made:
+// where messages go (a Slack bot or webhook), what they say (a design), and
+// when they are sent (a notification, whose lines pick a design and a place).
 //
-// It exists to prove the whole chain works and then get out of the way:
-// you are signed in, the UI reached the API, and the API accepted your token.
-// Replace it with your own first page — that is the point of it.
+// The page is the "home_board" screen (api/screens/home): a tiles control.
+// What the tiles say is handed in here — how many of each there are, the
+// "＋ New" ways straight into making one, and which is the next to do.
+// Counts come from the routes the pages themselves use; each request stops
+// when the page is left.
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { FactoryScreen } from '@xeplr/ui-factory'
+import { factory } from '../api/factory.js'
+import { connections } from '../api/connections.js'
 
-function Check({ ok, pending, children }) {
-  return (
-    <li className="app-check">
-      <span className={'app-check-dot' + (pending ? ' is-pending' : ok ? ' is-ok' : ' is-bad')} />
-      {children}
-    </li>
-  )
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+const names = (rows, pick) => rows.slice(0, 3).map(pick).join(', ') + (rows.length > 3 ? '…' : '')
+
+/** Each tile's words from what exists — null while it is being read, false when it cannot be. */
+function tilesFrom({ slack, designs, notifications }) {
+  const said = (rows, none, some) => (rows === null ? 'Reading…' : rows === false ? 'Not shown to you' : rows.length ? some(rows) : none)
+  const tiles = [
+    {
+      key: 'Slack', label: '1 · Where messages go: Slack', path: '/settings/connections',
+      description: said(slack, 'None yet. A bot posts to any channel it is in; a webhook to its own channel.', (r) => `${plural(r.length, 'saved', 'saved')}: ${names(r, (c) => c.label)}`),
+      actions: slack === false ? [] : [{ label: '＋ New Slack connection', path: '/settings/connections?connection=new:slack' }],
+      count: slack
+    },
+    {
+      key: 'Designs', label: '2 · What they say: designs', path: '/designs',
+      description: said(designs, 'None yet. Plain text for any sender, or Slack\'s own blocks.', (r) => `${plural(r.length, 'design', 'designs')}: ${names(r, (d) => d.name)}`),
+      actions: [{ label: '＋ New text design', path: '/designs/text/new' }, { label: '＋ New Slack design', path: '/designs/new' }],
+      count: designs
+    },
+    {
+      key: 'Notifications', label: '3 · When they are sent: notifications', path: '/notifications',
+      description: said(notifications, 'None yet. An address senders post to, and lines that pick a design and where it goes.', (r) => `${plural(r.length, 'notification', 'notifications')}: ${names(r, (n) => n.name)}`),
+      actions: [{ label: '＋ New notification', path: '/notifications/new' }],
+      count: notifications
+    }
+  ]
+  // The first with none yet is the one to do next.
+  const next = tiles.find((t) => Array.isArray(t.count) && !t.count.length)
+  return tiles.map(({ count, ...t }) => (next && t.key === next.key ? { ...t, next: true } : t))
 }
 
 export default function Home() {
-  const user = getUser()
-  const [api, setApi] = useState({ state: 'checking' })
+  const navigate = useNavigate()
+  const [screen, setScreen] = useState(null)
+  const [error, setError] = useState(null)
+  const [have, setHave] = useState({ slack: null, designs: null, notifications: null })
 
   useEffect(() => {
-    // authFetch returns the PARSED body — it has already checked the status
-    // and thrown on failure, so there is no .json() to call.
-    authFetch('/whoami')
-      .then(() => setApi({ state: 'ok' }))
-      .catch((e) => setApi({ state: 'error', message: e.message }))
+    factory.loadScreen('home_board').then(setScreen, (e) => setError(e.message))
   }, [])
 
+  useEffect(() => {
+    const stop = new AbortController()
+    const signal = stop.signal
+    const read = (key, call) => call().then(
+      (rows) => { if (!signal.aborted) setHave((h) => ({ ...h, [key]: Array.isArray(rows) ? rows : [] })) },
+      () => { if (!signal.aborted) setHave((h) => ({ ...h, [key]: false })) }
+    )
+    read('slack', () => connections.list('slack', { signal }))
+    read('designs', () => factory.fetchOptions({ table: 'factory_designs', signal }))
+    read('notifications', () => factory.fetchOptions({ table: 'notifications', signal }))
+    return () => stop.abort()
+  }, [])
+
+  const menu = useMemo(() => tilesFrom(have), [have])
+
   return (
-    <div className="app-welcome">
-      <img src="/logo.svg" alt="" className="app-welcome-logo" />
-
-      <h1>Welcome to your app</h1>
-      <p className="app-welcome-lead">
-        Everything below is already working. Replace this page and start building.
-      </p>
-
-      <ul className="app-checks">
-        <Check ok>
-          Signed in as <strong>{user ? user.email : 'unknown'}</strong>
-        </Check>
-        <Check ok={api.state === 'ok'} pending={api.state === 'checking'}>
-          {api.state === 'checking' && 'Talking to your API…'}
-          {api.state === 'ok' && <>Your API answered, and accepted your sign-in</>}
-          {api.state === 'error' && <>Could not reach your API — {api.message}</>}
-        </Check>
-        <Check ok>Sign-in, profile, roles and permissions are all set up</Check>
-      </ul>
-
-      <h2>What to change first</h2>
-      <ol className="app-next">
-        <li>
-          <code>src/pages/Home.jsx</code> — this page.
-        </li>
-        <li>
-          <code>public/logo.svg</code> and <code>public/logo-wide.svg</code> — the
-          sample logo, in the top bar and the side rail.
-        </li>
-        <li>
-          <strong>Configure UI</strong>, in the settings menu — every form (make one,
-          design it, publish it, add it to the menu) and the side rail's labels.
-        </li>
-        <li>
-          <code>src/App.jsx</code> — add your own pages, and the side-rail items
-          that open them.
-        </li>
-      </ol>
-
-      <p className="app-welcome-foot">
-        Use the settings menu, top right, for your profile, password, and the
-        admin screens for users and roles.
-      </p>
+    <div className="app-page">
+      {error && <div className="app-error">Could not load the home page — {error}</div>}
+      {screen && (
+        <FactoryScreen
+          document={screen}
+          {...factory.screenProps}
+          menu={menu}
+          onNavigate={(item) => navigate(item.path)}
+        />
+      )}
     </div>
   )
 }

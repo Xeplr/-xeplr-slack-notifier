@@ -1,5 +1,5 @@
 // USE ANY FORM — its published list, with New / Edit opening the form in a
-// popup. Tasks.jsx is the same thing for one form, with a help panel beside it.
+// popup. Notifications.jsx is the same thing for one form, opening it on a page.
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { FactoryScreen } from '@xeplr/ui-factory'

@@ -10,7 +10,9 @@ export const FORM_MENU_PREFIX = 'form:'
 /** Every key this app shows — Configure UI → Menu lists these, and the forms added to the menu. */
 export const APP_MENU_KEYS = [
   'Home',
-  'Tasks',
+  'Notifications',
+  'Designs',
+  'Calls',
   'Flows',
   'Admin',
   'Configure UI',

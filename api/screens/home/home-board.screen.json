@@ -1,0 +1,50 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "home_board",
+  "name": "Notifier",
+  "units": "fraction",
+  "aspect": 0.5,
+  "width": 1000,
+  "layout": "flow",
+  "nodes": [
+    {
+      "id": "label",
+      "type": "label",
+      "x": 0.04,
+      "y": 0.05,
+      "w": 0.92,
+      "h": 0.1,
+      "z": 1,
+      "props": {
+        "text": "Notifier",
+        "variant": "heading"
+      }
+    },
+    {
+      "id": "lead",
+      "type": "label",
+      "x": 0.04,
+      "y": 0.17,
+      "w": 0.92,
+      "h": 0.07,
+      "z": 2,
+      "props": {
+        "text": "Three things make a notification. Add what is missing, in this order.",
+        "variant": "text"
+      }
+    },
+    {
+      "id": "setup",
+      "type": "tiles",
+      "x": 0.04,
+      "y": 0.27,
+      "w": 0.92,
+      "h": 0.6,
+      "z": 3,
+      "props": {
+        "title": ""
+      }
+    }
+  ]
+}

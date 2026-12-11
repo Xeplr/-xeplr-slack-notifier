@@ -8,11 +8,9 @@
 //
 // The page is @xeplr/ui-connections' — an upgrade reaches this app. The open
 // form lives in the address (?connection=…), so a reload lands on it.
-import { authFetch } from '@xeplr/ui-account'
-import { ConnectionsPage, createConnectionsApi } from '@xeplr/ui-connections'
-
-const api = createConnectionsApi({ fetch: authFetch, base: '/api/connections' })
+import { ConnectionsPage } from '@xeplr/ui-connections'
+import { connections } from '../api/connections.js'
 
 export default function Connections() {
-  return <ConnectionsPage api={api} />
+  return <ConnectionsPage api={connections} />
 }

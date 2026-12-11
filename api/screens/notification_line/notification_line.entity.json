@@ -15,7 +15,7 @@
       "required": true
     },
     {
-      "label": "Channel",
+      "label": "Post to",
       "type": "autocomplete",
       "suggestFrom": "slackChannels",
       "minChars": 1,

@@ -61,7 +61,17 @@
           "table": "factory_designs"
         },
         "required": true,
-        "name": "designId"
+        "name": "designId",
+        "addNew": [
+          {
+            "label": "＋ New text design",
+            "creator": "textDesign"
+          },
+          {
+            "label": "＋ New Slack design",
+            "creator": "slackDesign"
+          }
+        ]
       }
     },
     {
@@ -73,12 +83,28 @@
       "h": 0.129,
       "z": 4,
       "props": {
-        "label": "Channel",
-        "placeholder": "Type a channel's name",
+        "label": "Post to",
+        "placeholder": "A channel your bot is in, or a saved webhook",
         "required": true,
         "suggestFrom": "slackChannels",
         "minChars": 1,
-        "name": "channel"
+        "name": "channel",
+        "addNew": [
+          {
+            "label": "＋ New webhook",
+            "creator": "slackConnection",
+            "params": {
+              "postsWith": "webhook"
+            }
+          },
+          {
+            "label": "＋ New bot",
+            "creator": "slackConnection",
+            "params": {
+              "postsWith": "bot"
+            }
+          }
+        ]
       }
     },
     {

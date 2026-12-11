@@ -3,8 +3,6 @@ import { Routes, Route, Outlet, Navigate, useNavigate } from 'react-router-dom'
 import { authRoutes, authPath, authFetch, NavPage, ProtectedRoute, useAccess } from '@xeplr/ui-account'
 import { AppSettingsPage } from '@xeplr/ui-setup'
 import Home from './pages/Home.jsx'
-import Tasks from './pages/Tasks.jsx'
-import EditTask from './pages/EditTask.jsx'
 import FlowDesigner from './pages/FlowDesigner.jsx'
 import Journey from './pages/Journey.jsx'
 import FlowsHome from './pages/FlowsHome.jsx'
@@ -22,14 +20,6 @@ import Calls from './pages/Calls.jsx'
 // The rail is ICON-ONLY when collapsed, so a drawer item without one is
 // invisible until somebody widens the rail. Same 24x24 stroke language the
 // account library's own icons use.
-const TasksIcon = (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M9 11l3 3L22 4" />
-    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-  </svg>
-)
-
 const FlowsIcon = (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
        strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -111,14 +101,13 @@ function Shell() {
   // @xeplr/ui-account drops unknown keys SILENTLY, so a typo removes the item
   // with no error anywhere. The text shown is the row's label (Configure UI →
   // Menu), in the order set there — never written here. `path` is how the rail
-  // marks the page you are on (and /tasks/12 still counts as Tasks).
+  // marks the page you are on (and /notifications/12 still counts as Notifications).
   const drawerItems = useMemo(() => [
     { key: 'Home', icon: HomeIcon, path: '/home', clickHandler: () => navigate('/home') },
     // The notifier (migrations-auth/0007_slack.sql).
     { key: 'Notifications', icon: NotificationsIcon, path: '/notifications', clickHandler: () => navigate('/notifications') },
     { key: 'Designs', icon: DesignsIcon, path: '/designs', clickHandler: () => navigate('/designs') },
     { key: 'Calls', icon: CallsIcon, path: '/calls', clickHandler: () => navigate('/calls') },
-    { key: 'Tasks', icon: TasksIcon, path: '/tasks', clickHandler: () => navigate('/tasks') },
     // Always in the rail — the page says when Xeplr Workflow is not connected.
     { key: 'Flows', icon: FlowsIcon, path: '/flows', clickHandler: () => navigate('/flows') },
     // Every form added to the menu, with no code: "form:crop" opens /forms/crop.
@@ -159,10 +148,6 @@ export default function App() {
       <Route element={<ProtectedRoute><Shell /></ProtectedRoute>}>
         <Route path="/" element={<Navigate to="/home" replace />} />
         <Route path="/home" element={<Home />} />
-        <Route path="/tasks" element={<Tasks />} />
-        {/* The task list opens its form on a page — see Tasks.jsx's onOpenRecord. */}
-        <Route path="/tasks/new" element={<EditTask />} />
-        <Route path="/tasks/:id" element={<EditTask />} />
         {/* The notifier: notifications (a page each), designs (the Slack
             designer), and the calls senders made. */}
         <Route path="/notifications" element={<Notifications />} />

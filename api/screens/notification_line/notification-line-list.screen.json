@@ -32,7 +32,7 @@
           },
           {
             "field": "channel",
-            "label": "Channel"
+            "label": "Post to"
           },
           {
             "field": "sender",

@@ -252,8 +252,8 @@ These are not in Configure UI today. Each needs files in the project:
 | I want… | What to write |
 |---|---|
 | **A screen that is not a form and its list** — a record's own view (its details, comments and buttons, with Edit opening the form), a board of its own, a Home page with tiles | the screen as a document in `api/screens/<name>/`, registered in `api/screens/index.js`; a page that loads it (copy `ui/src/pages/FormRecords.jsx`); its route in `ui/src/App.jsx`; a side-rail item and its menu row — the steps in "Create a new UI", `CLAUDE.md`. Once it is published, its look is designed in the designer like any other |
-| **A record on a page of its own**, rather than in a popup | the list page and form page pattern of Tasks — `ui/src/pages/Tasks.jsx` and `EditTask.jsx` |
-| **A field that shows, hides or fills itself as another changes** | the form's front-end hooks, in its page (`EditTask.jsx` shows where). Browser only — anything that must hold goes in `beforeSave` as well |
+| **A record on a page of its own**, rather than in a popup | the list page and form page pattern of Notifications — `ui/src/pages/Notifications.jsx` and `EditNotification.jsx` |
+| **A field that shows, hides or fills itself as another changes** | the form's front-end hooks, in its page (`EditNotification.jsx` shows where). Browser only — anything that must hold goes in `beforeSave` as well |
 | **Charts and dashboards** | a page written by hand — there is no chart control yet |
 | **Approvals** — another person's turn, with an assignee and a timeout | not in this app's flows |
 | **An address of your own** in the API — a webhook, an export | `api/routes/index.js`, plus its `apis` row and role mappings in a migration under `api/migrations-auth/` |

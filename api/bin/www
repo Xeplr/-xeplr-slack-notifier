@@ -91,9 +91,12 @@ async function start() {
   });
 
   // Screens never published yet are published now, creating their tables.
-  // Ones already published are left alone — Configure UI → Forms owns them.
+  // One already published is updated from its file while nobody has changed
+  // it in Configure UI → Forms; once someone has, theirs is kept.
   var published = await factory.publishScreens(screens.documents);
   if (published.published.length) console.log('[api] published screens: ' + published.published.join(', '));
+  if (published.updated && published.updated.length) console.log('[api] updated screens from their files: ' + published.updated.join(', '));
+  (published.refused || []).forEach(function(r) { console.warn('[api] kept screen ' + r.id + ' as it is, not updated from its file: ' + r.reason); });
 
   // FLOWS — @xeplr/workflow-api, inside this API, in a database of its own
   // (DB_WORKFLOW — created and migrated on first start). It follows this
