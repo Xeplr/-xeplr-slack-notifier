@@ -85,7 +85,7 @@ function about(encrypt, decrypt) {
     AUTH_TENANT_HEADER: { kind: 'derived', from: [], derive: function() { return 'none'; }, label: 'Company header for roles', locked: 'Part of how this app was generated.' },
     AUTH_REGISTER_ROLES: { kind: 'derived', from: [], derive: function() { return 'Viewer'; }, label: 'Role of a new sign-up' },
     XEPLR_AUTH_MIGRATIONS: { kind: 'derived', from: [],
-      derive: function() { return './node_modules/@xeplr/factory/migrations-auth,./node_modules/@xeplr/workflow-api/migrations-auth,./node_modules/@xeplr/connections/migrations-auth,./migrations-auth'; },
+      derive: function() { return './node_modules/@xeplr/factory/migrations-auth,./node_modules/@xeplr/workflow-api/migrations-auth,./node_modules/@xeplr/connections/migrations-auth,./node_modules/@xeplr/slack/migrations-auth,./migrations-auth'; },
       label: 'Sign-in permission files', locked: 'The permission files this app ships, in order.' },
 
     XEPLR_DATA_DIR: { where: 'path', label: 'Data folder', help: 'Absolute path, e.g. /var/lib/xeplr-slack-notifier/data. Every company\'s files live in their own folder under it.' },

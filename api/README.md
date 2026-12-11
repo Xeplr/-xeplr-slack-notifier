@@ -29,11 +29,10 @@ The API (`@xeplr/base-apis`) and the sign-in service (`@xeplr/auth`), with this 
 | `../deploy/*.service` | systemd units, `Restart=always` — how a saved setting takes effect |
 | `app.js` | the Express app: the auth gate, and the routes |
 | `routes/index.js` | this app's own routes — every data address under `/api` |
-| `routes/hooks.js` | **where senders post** — `POST /api/hooks/:hookId`, public (`publicPaths` in `app.js`); answers 202 and posts to Slack after |
-| `routes/slack.js` | the Slack designer's routes at `/api/slack` (a design, samples, channels, Send a test), each checking its `apis` row (`migrations-auth/0007_slack.sql`); its `catalog` registers them |
-| `lib/notifier.js` | the notifier's work: designs, channels, receive → deliver → log, send again, test |
+| `lib/notifier.js` | the notifier's part: its one workflow (`keepWorkflow` at start: a call → `slack-send`), the hook source (a hook id → the notification, its secret, its lines with their designs), samples for the designer, what uses a design. Senders post to `@xeplr/workflow-api`'s `POST /api/workflow/public/hooks/:hookId` (public: `publicPaths` in `app.js`) |
+| `app.js` → `/api/slack` | the Slack designer's routes, `@xeplr/slack`'s `router()` (a design, samples, channels, Send a test); their `apis` rows are `@xeplr/slack/migrations-auth`, listed in `XEPLR_AUTH_MIGRATIONS` |
 | `functions/slack.js` | what the notifier's screens name: hook ids, the address panel, channel and value suggestions, the Designs and Calls lists, Delete and Send again |
-| `migrations/0003_slack.sql` | `slack_designs` and `notification_calls` (notifications and lines are forms' tables, made by publishing) |
+| `migrations/0003_slack.sql` | retired (`SELECT 1`): `slack_designs` is `@xeplr/slack`'s, and a call is a workflow run (notifications and lines are forms' tables, made by publishing) |
 | `routes/access.js` | who may design and publish forms (Super Admin) |
 | `screens/` | the forms this app ships with: per form, its spec, list and edit screens, server functions and model — registered in `screens/index.js` |
 | `functions/` | this app's functions — the code screens' events and flows' `decide` pick by name — registered with `@xeplr/actions` by event, loaded at startup |

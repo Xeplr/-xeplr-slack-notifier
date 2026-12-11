@@ -75,9 +75,14 @@ async function start() {
   // SAVED CONNECTIONS (Settings → Connections): databases, APIs, S3, Shopify,
   // Google Sheets. Sealed with ENCRYPTION_KEY; a flow step or a job names one
   // by id and gets the login only while it runs (workflow.js).
-  // Slack bots are off in @xeplr/connections unless an app lists them: this
-  // app posts with them, so they come first (lib/notifier.js).
+  // Slack (a bot or a webhook) is off in @xeplr/connections unless an app
+  // lists it: this app posts with it, so it comes first (lib/notifier.js).
   require('@xeplr/connections').configure({ types: ['slack', 'database', 'api', 's3', 'shopify', 'google_sheets'] });
+
+  // SLACK MESSAGE DESIGNS (@xeplr/slack): the slack_designs table, in this
+  // app's database. Before the screens: a line's Design dropdown and the
+  // designs board read it.
+  await require('@xeplr/slack').init({ knex: knex });
 
   // The screens and their models. A malformed model stops startup here,
   // rather than silently never running. What people attach through a form's
@@ -100,6 +105,11 @@ async function start() {
   // app's tenancy and creates no companies or workspaces of its own.
   var buildApp = require('../app');
   require('../routes/flows').mount(await require('../workflow')(buildApp.memberGate));
+
+  // THE NOTIFIER: its one workflow (a call → slack-send) kept as
+  // lib/notifier.js describes it, and the notifications' addresses made known
+  // to workflow — a POST to /api/workflow/public/hooks/<hook id> starts it.
+  await require('../lib/notifier').start();
 
   buildApp(null, { setup: Object.assign({}, setupConfig, { env: bootEnv }) });
 }

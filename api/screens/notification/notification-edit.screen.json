@@ -62,7 +62,7 @@
       "z": 4,
       "props": {
         "label": "Secret",
-        "placeholder": "Optional — senders must send it as X-Notifier-Secret",
+        "placeholder": "Optional — senders must send it as X-Hook-Secret",
         "validation": {
           "maxLength": 200
         },

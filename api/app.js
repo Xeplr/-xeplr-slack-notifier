@@ -3,6 +3,8 @@ var factory = require('@xeplr/factory');
 var routes = require('./routes');
 var access = require('./routes/access');
 var appSettings = require('./routes/appSettings');
+var slack = require('@xeplr/slack');
+var notifier = require('./lib/notifier');
 
 // Every screen route first checks the caller may use the request's
 // data (no tenancy: nothing to check).
@@ -41,22 +43,32 @@ function buildApp(extraRoutes, opts) {
     auth: {
       // The only exception, and it earns it: a health check has no token to
       // send. Prefixes, so '/health' also covers '/health/anything'.
-      publicPaths: ['/health', '/api/hooks']
+      // and a sender posting to a notification's address
+      // (/api/workflow/public/hooks/<hook id>, @xeplr/workflow-api): it cannot
+      // sign in; the hook id nobody can guess is the key.
+      publicPaths: ['/health', '/api/workflow/public/hooks']
     },
     log: { logDir: process.env.LOG_DIR || './logs' },
     routes: Object.assign({}, extraRoutes || {}, {
       '/': routes,
 
-      // WHERE SENDERS POST (public — see auth.publicPaths): one address per
-      // notification, /api/hooks/<hook id> (routes/hooks.js).
-      '/api/hooks': require('./routes/hooks'),
-
-      // THE SLACK DESIGNER'S OWN ROUTES (routes/slack.js): a design, the
-      // calls senders made as samples, channels, Send a test. Each checks its
-      // apis row (migrations-auth/0007_slack.sql).
+      // THE SLACK DESIGNER'S ROUTES (@xeplr/slack): a design, the calls
+      // senders made as samples (lib/notifier recentCalls), channels, Send a
+      // test (through slack-send). Each checks its apis row
+      // (@xeplr/slack/migrations-auth, in XEPLR_AUTH_MIGRATIONS); the menus
+      // are this app's (migrations-auth/0007_slack.sql).
       '/api/slack': {
-        router: [memberGate, require('./routes/slack').router],
-        catalog: require('./routes/slack').catalog
+        router: [memberGate, slack.router({
+          requireApi: require('@xeplr/base-apis').requireApi,
+          samples: function() { return notifier.recentCalls(20); }
+        })],
+        catalog: Object.assign({}, slack.catalog, {
+          menus: [
+            { name: 'Notifications', group: 'slack:view' },
+            { name: 'Designs', group: 'slack:view' },
+            { name: 'Calls', group: 'slack:view' }
+          ]
+        })
       },
 
       // THE APP'S OWN SETTINGS (settings menu → App settings, Super Admin

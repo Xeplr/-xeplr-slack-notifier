@@ -5,7 +5,7 @@
   "fields": [
     { "label": "Name", "required": true, "validation": { "maxLength": 120 }, "placeholder": "Shiprocket shipment updates" },
     { "label": "Enabled", "type": "checkbox", "default": true },
-    { "label": "Secret", "placeholder": "Optional — senders must send it as X-Notifier-Secret",
+    { "label": "Secret", "placeholder": "Optional — senders must send it as X-Hook-Secret",
       "validation": { "maxLength": 200 } },
     { "label": "Hook id", "hidden": true }
   ],

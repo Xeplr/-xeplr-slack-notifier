@@ -1,11 +1,11 @@
-// EVERY ROUTE OF THIS APP'S OWN HAS ITS ACCESS ROW, IN THE SAME CHANGE.
-//
-// The catalog routes/slack.js gives base-apis names each route's `apis` row
-// and group; the rows and their role grants are inserted by
-// migrations-auth/*.sql. This reads both and fails when a route's row is
-// missing, sits in another group, or is granted to Super Admin alone — the
-// case nobody notices until somebody's screen stops working. The public hook
-// address has its row too, marked public.
+// EVERY ROUTE THIS APP SERVES HAS ITS ACCESS ROWS — and they are the
+// libraries': the Slack designer's routes are @xeplr/slack's, the address
+// senders post to is @xeplr/workflow-api's, the saved connections are
+// @xeplr/connections', the screens @xeplr/factory's. Each library tests its
+// own rows and role grants; what this app must do is LIST each library's
+// permission files for the sign-in service (XEPLR_AUTH_MIGRATIONS), and keep
+// its own menu rows. This fails when a mounted library is left out — the
+// case nobody notices until somebody's screen stops working.
 //
 //   node --test test/
 
@@ -14,47 +14,33 @@ var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var path = require('node:path');
 
-var dir = path.join(__dirname, '..', 'migrations-auth');
-var sql = fs.readdirSync(dir).filter(function(f) { return f.endsWith('.sql'); }).sort()
-  .map(function(f) { return fs.readFileSync(path.join(dir, f), 'utf8'); }).join('\n');
+// What setup writes into the env file: setup.schema.js derives it.
+var derived = /XEPLR_AUTH_MIGRATIONS:[\s\S]*?return '([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '..', 'setup.schema.js'), 'utf8'));
+var listed = derived[1].split(',');
+var example = fs.readFileSync(path.join(__dirname, '..', 'production.env.example'), 'utf8');
 
-// ('Name', 'group'[, public]) rows of the apis inserts, and (role, group) grants.
-var rows = {};
-(sql.match(/\('([^']+)',\s*'([a-z]+:[a-z]+)'(?:,\s*(true|false))?\)/g) || []).forEach(function(m) {
-  var p = /\('([^']+)',\s*'([a-z]+:[a-z]+)'(?:,\s*(true|false))?\)/.exec(m);
-  (rows[p[1]] = rows[p[1]] || []).push({ group: p[2], isPublic: p[3] === 'true' });
+test('the permission files of every library this app mounts are listed, and exist', function() {
+  ['@xeplr/factory', '@xeplr/workflow-api', '@xeplr/connections', '@xeplr/slack'].forEach(function(lib) {
+    var dir = './node_modules/' + lib + '/migrations-auth';
+    assert.ok(listed.indexOf(dir) !== -1, lib + ' is not in XEPLR_AUTH_MIGRATIONS');
+    assert.ok(fs.existsSync(path.join(__dirname, '..', dir)), dir + ' does not exist');
+  });
+  assert.equal(listed[listed.length - 1], './migrations-auth', 'this app\'s own come last');
+  assert.ok(example.indexOf('XEPLR_AUTH_MIGRATIONS=' + listed.join(',')) !== -1, 'production.env.example says the same');
 });
-function rolesFor(group) {
-  var out = new Set();
-  var re = /\('([A-Za-z ]+)',\s*'([a-z]+:[a-z]+)'\)/g, m;
-  while ((m = re.exec(sql))) if (m[2] === group && !/[a-z]{2,} [a-z]/.test(m[1]) && /^[A-Z]/.test(m[1])) out.add(m[1]);
-  return out;
-}
 
-var catalog = require('../routes/slack').catalog;
-
-test('every route of /api/slack has its apis row, in its group', function() {
+test('the Slack designer\'s routes have their rows in @xeplr/slack\'s files', function() {
+  var catalog = require('@xeplr/slack').catalog;
+  var dir = path.join(__dirname, '..', 'node_modules/@xeplr/slack/migrations-auth');
+  var sql = fs.readdirSync(dir).map(function(f) { return fs.readFileSync(path.join(dir, f), 'utf8'); }).join('\n');
   catalog.routes.forEach(function(r) {
-    var found = (rows[r.label] || []).filter(function(x) { return x.group === r.group; });
-    assert.ok(found.length, r.method + ' ' + r.path + ': no apis row "' + r.label + '" in ' + r.group);
+    assert.ok(sql.indexOf("('" + r.label + "', '" + r.group + "')") !== -1, r.method + ' ' + r.path + ': no row "' + r.label + '" in ' + r.group);
   });
-});
-
-test('every group is granted to a role besides Super Admin', function() {
-  catalog.groups.forEach(function(g) {
-    var roles = rolesFor(g);
-    roles.delete('Super Admin');
-    assert.ok(roles.size, g + ' is granted to Super Admin alone (or to nobody)');
-  });
-});
-
-test('the address senders post to has its row, public', function() {
-  var hook = rows['Post to a notification'] || [];
-  assert.ok(hook.some(function(x) { return x.isPublic && x.group === 'slack:hooks'; }));
 });
 
 test('the rail\'s three items have their menu rows', function() {
-  catalog.menus.forEach(function(m) {
-    assert.match(sql, new RegExp("\\('" + m.name + "'\\)"), 'no menu row for ' + m.name);
+  var sql = fs.readFileSync(path.join(__dirname, '..', 'migrations-auth', '0007_slack.sql'), 'utf8');
+  ['Notifications', 'Designs', 'Calls'].forEach(function(name) {
+    assert.match(sql, new RegExp("\\('" + name + "'\\)"), 'no menu row for ' + name);
   });
 });

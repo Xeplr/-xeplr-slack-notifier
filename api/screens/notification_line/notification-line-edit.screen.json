@@ -82,7 +82,7 @@
       }
     },
     {
-      "id": "channelId",
+      "id": "slackChannelId",
       "type": "text",
       "x": 0.35,
       "y": 0.839,
@@ -92,11 +92,11 @@
       "props": {
         "label": "Channel id",
         "hidden": true,
-        "name": "channelId"
+        "name": "slackChannelId"
       }
     },
     {
-      "id": "connectionId",
+      "id": "slackConnectionId",
       "type": "text",
       "x": 0.67,
       "y": 0.839,
@@ -106,7 +106,7 @@
       "props": {
         "label": "Connection id",
         "hidden": true,
-        "name": "connectionId"
+        "name": "slackConnectionId"
       }
     },
     {
