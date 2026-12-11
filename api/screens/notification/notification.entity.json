@@ -3,11 +3,50 @@
   "columns": 2,
   "openIn": "page",
   "fields": [
-    { "label": "Name", "required": true, "validation": { "maxLength": 120 }, "placeholder": "Shiprocket shipment updates" },
-    { "label": "Enabled", "type": "checkbox", "default": true },
-    { "label": "Secret", "placeholder": "Optional — senders must send it as X-Hook-Secret",
-      "validation": { "maxLength": 200 } },
-    { "label": "Hook id", "hidden": true }
+    {
+      "label": "Name",
+      "required": true,
+      "validation": {
+        "maxLength": 120
+      },
+      "placeholder": "Shiprocket shipment updates"
+    },
+    {
+      "label": "Enabled",
+      "type": "checkbox",
+      "default": true
+    },
+    {
+      "label": "Secret (old)",
+      "name": "secret",
+      "hidden": true,
+      "validation": {
+        "maxLength": 200
+      }
+    },
+    {
+      "label": "API key",
+      "name": "apiKey",
+      "hidden": true,
+      "validation": {
+        "maxLength": 80
+      }
+    },
+    {
+      "label": "Secret hash",
+      "name": "secretHash",
+      "hidden": true,
+      "validation": {
+        "maxLength": 80
+      }
+    },
+    {
+      "label": "Hook id",
+      "hidden": true
+    }
   ],
-  "listColumns": ["name", "enabled"]
+  "listColumns": [
+    "name",
+    "enabled"
+  ]
 }

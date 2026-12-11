@@ -61,12 +61,12 @@
       "h": 0.08,
       "z": 4,
       "props": {
-        "label": "Secret",
-        "placeholder": "Optional — senders must send it as X-Hook-Secret",
+        "label": "Secret (old)",
+        "hidden": true,
+        "name": "secret",
         "validation": {
           "maxLength": 200
-        },
-        "name": "secret"
+        }
       }
     },
     {
@@ -127,12 +127,78 @@
             "label": "Channel"
           },
           {
+            "field": "sender",
+            "label": "Sent by"
+          },
+          {
             "field": "whenField",
             "label": "Only when"
           },
           {
             "field": "enabled",
             "label": "Enabled"
+          }
+        ]
+      }
+    },
+    {
+      "id": "apiKey",
+      "type": "text",
+      "x": 0.04,
+      "y": 0.27,
+      "w": 0.29,
+      "h": 0.08,
+      "z": 8,
+      "props": {
+        "label": "API key",
+        "hidden": true,
+        "name": "apiKey",
+        "validation": {
+          "maxLength": 80
+        }
+      }
+    },
+    {
+      "id": "secretHash",
+      "type": "text",
+      "x": 0.35,
+      "y": 0.27,
+      "w": 0.29,
+      "h": 0.08,
+      "z": 9,
+      "props": {
+        "label": "Secret hash",
+        "hidden": true,
+        "name": "secretHash",
+        "validation": {
+          "maxLength": 80
+        }
+      }
+    },
+    {
+      "id": "keys",
+      "type": "buttons",
+      "x": 0.04,
+      "y": 0.27,
+      "w": 0.92,
+      "h": 0.08,
+      "z": 10,
+      "props": {
+        "buttons": [
+          {
+            "id": "newSecret",
+            "label": "New secret",
+            "action": "newNotificationSecret",
+            "ask": {
+              "title": "Make a new secret?",
+              "message": "Senders must use the new one: the old secret stops working at once. The new one is shown once — copy it then."
+            },
+            "when": [
+              {
+                "field": "hookId",
+                "op": "notEmpty"
+              }
+            ]
           }
         ]
       }

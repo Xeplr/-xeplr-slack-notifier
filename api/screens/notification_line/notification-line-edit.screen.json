@@ -55,7 +55,7 @@
       "z": 3,
       "props": {
         "label": "Design",
-        "placeholder": "Select…",
+        "placeholder": "A text or Slack design…",
         "data": {
           "source": "table",
           "table": "factory_designs"
@@ -220,6 +220,31 @@
         "name": "whenValue",
         "validation": {
           "maxLength": 500
+        }
+      }
+    },
+    {
+      "id": "sender",
+      "type": "dropdown",
+      "x": 0.5125,
+      "y": 0.427,
+      "w": 0.4475,
+      "h": 0.081,
+      "z": 12,
+      "props": {
+        "label": "Sent by",
+        "placeholder": "Select…",
+        "default": "slack",
+        "required": true,
+        "name": "sender",
+        "data": {
+          "source": "static",
+          "options": [
+            {
+              "id": "slack",
+              "name": "Slack"
+            }
+          ]
         }
       }
     }

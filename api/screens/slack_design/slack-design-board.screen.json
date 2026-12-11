@@ -9,15 +9,68 @@
   "source": "factory_designs",
   "nodes": [
     {
-      "id": "list",
+      "id": "textList",
       "type": "list",
       "x": 0.04,
       "y": 0.04,
       "w": 0.92,
-      "h": 0.9,
+      "h": 0.22,
+      "z": 2,
+      "props": {
+        "title": "Text messages (plain words — for any sender)",
+        "rowsFrom": "textDesignList",
+        "actions": [
+          "new"
+        ],
+        "openIn": "page",
+        "editScreen": "slack_design_board",
+        "rowOpen": true,
+        "pageSize": 50,
+        "search": {
+          "placeholder": "Search text designs"
+        },
+        "empty": "No text designs yet — + New makes one.",
+        "rowMenu": [
+          {
+            "label": "Open",
+            "action": "open"
+          },
+          {
+            "label": "Delete",
+            "action": "run",
+            "id": "removeTextDesign",
+            "run": "removeTextDesign"
+          }
+        ],
+        "columns": [
+          {
+            "field": "name",
+            "label": "Design",
+            "sub": "blocksText"
+          },
+          {
+            "field": "usedBy",
+            "label": "Used by",
+            "text": "usedByText"
+          },
+          {
+            "field": "changedAt",
+            "label": "Changed",
+            "text": "changedText"
+          }
+        ]
+      }
+    },
+    {
+      "id": "list",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.29,
+      "w": 0.92,
+      "h": 0.5,
       "z": 1,
       "props": {
-        "title": "Slack message designs",
+        "title": "Slack messages (Slack's own blocks)",
         "rowsFrom": "designList",
         "actions": [
           "new"
@@ -25,7 +78,6 @@
         "openIn": "page",
         "editScreen": "slack_design_board",
         "rowOpen": true,
-        "grow": true,
         "pageSize": 50,
         "search": {
           "placeholder": "Search designs"

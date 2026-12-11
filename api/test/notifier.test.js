@@ -6,10 +6,10 @@
 //   a design saved (@xeplr/factory's designs) → a Slack bot and a webhook saved
 //   (Settings → Connections) → a notification and its lines saved through the
 //   forms (their beforeSave functions run) → a sender POSTs to the
-//   notification's address (@xeplr/workflow-api) → the notifier's one
-//   workflow runs slack-send → Slack gets the filled message where each line
-//   says; the Calls list (the workflow's runs), "Send again" and the refusals
-//   behave.
+//   notification's address (@xeplr/workflow-api) with its API key and secret →
+//   the notifier's one workflow runs notify → each line's sender (slack) posts
+//   the filled design (Slack blocks or plain text) where the line says; the
+//   Calls list (the workflow's runs), "Send again" and the refusals behave.
 //
 // Its own databases, xeplr_slack_notifier_test_<pid>(_workflow, _jobs), made
 // and dropped here. The login is the app's (development.env); skipped when
@@ -68,8 +68,10 @@ function post(pathname, body, headers) {
     .then(async function(r) { return { status: r.status, body: await r.json() }; });
 }
 
+// The notification's own key and secret (the secret from "New secret").
+var keys = null;
 function hook(body, headers) {
-  return post('/api/workflow/public/hooks/' + notification.hookId, body, headers);
+  return post('/api/workflow/public/hooks/' + notification.hookId, body, headers || (keys ? { 'x-api-key': keys.apiKey, 'x-api-secret': keys.secret } : {}));
 }
 
 // A call is answered once its run has started; Slack is posted to after.
@@ -169,6 +171,30 @@ test('a notification gets an address nobody can guess, and keeps it', async func
 
   var details = await factory.stores().functions.recordDetails('notification_edit', 'address', notification.id, false, ADMIN, ACCESS);
   assert.equal(details.sections[0].rows[0].text, 'http://notifier.example:19160/api/workflow/public/hooks/' + notification.hookId);
+});
+
+test('a notification has its own API key; "New secret" shows a secret once and keeps only its hash', async function(t) {
+  if (skip) return t.skip(skip);
+  var records = factory.stores().records;
+  assert.match(notification.apiKey, /^hk_/);
+  assert.match(notification.secretHash, /^[0-9a-f]{64}$/);
+  // The form cannot choose them.
+  var again = await records.save('notification_edit', { id: notification.id, values: Object.assign({}, notification, { apiKey: 'hk_mine', secretHash: 'a'.repeat(64) }) }, ADMIN, ACCESS);
+  assert.equal(again.apiKey, notification.apiKey);
+  assert.equal(again.secretHash, notification.secretHash);
+
+  var pressed = await factory.stores().functions.press('notification_edit', 'newSecret', { id: notification.id }, ADMIN, ACCESS);
+  var secret = pressed.message.split(': ').pop();
+  assert.ok(secret.length >= 40, pressed.message);
+  var row = await knex('notifications').where({ id: notification.id }).first();
+  assert.equal(row.secretHash, require('@xeplr/workflow-engine').hooks.hashSecret(secret));
+  assert.ok(!JSON.stringify(row).includes(secret), 'the secret itself is not kept');
+  notification = Object.assign({}, notification, row);
+  keys = { apiKey: row.apiKey, secret: secret };
+
+  var details = await factory.stores().functions.recordDetails('notification_edit', 'address', notification.id, false, ADMIN, ACCESS);
+  assert.equal(details.sections[0].rows[1].text, row.apiKey);
+  assert.match(details.sections[0].rows[2].text, /X-Api-Key.*X-Api-Secret/);
 });
 
 test('a line finds its channel among the saved Slack connections\' channels, picked or typed', async function(t) {
@@ -273,22 +299,62 @@ test('Slack refusing a line is on the call, and "Send again" sends it', async fu
   assert.equal(found.rows.length, 1);
 });
 
-test('the wrong secret, a turned-off notification, an unknown address and a non-object are refused', async function(t) {
+test('the wrong key or secret, a turned-off notification, an unknown address and a non-object are refused', async function(t) {
   if (skip) return t.skip(skip);
   var records = factory.stores().records;
-  notification = await records.save('notification_edit', { id: notification.id, values: Object.assign({}, notification, { secret: 's3cret' }) }, ADMIN, ACCESS);
-  assert.equal((await hook({ a: 1 })).status, 403);
-  assert.equal((await hook({ a: 1 }, { 'x-hook-secret': 'wrong!' })).status, 403);
-  var ok = await hook({ a: 1 }, { 'x-hook-secret': 's3cret' });
+  var none = await hook({ a: 1 }, {});
+  assert.equal(none.status, 401);
+  assert.match(none.body.message, /X-Api-Key and X-Api-Secret/);
+  assert.equal((await hook({ a: 1 }, { 'x-api-key': keys.apiKey, 'x-api-secret': 'wrong!' })).status, 401);
+  assert.equal((await hook({ a: 1 }, { 'x-api-key': 'hk_wrong', 'x-api-secret': keys.secret })).status, 401);
+  var ok = await hook({ a: 1 });
   assert.equal(ok.status, 202);
   await finished(ok.body.dataArray[0].runId);
-  assert.equal((await hook('[1,2]', { 'x-hook-secret': 's3cret' })).status, 400);
+  assert.equal((await hook('[1,2]')).status, 400);
   assert.equal((await post('/api/workflow/public/hooks/not-a-hook-id-at-all-xyz', { a: 1 })).status, 404);
 
   notification = await records.save('notification_edit', { id: notification.id, values: Object.assign({}, notification, { enabled: false }) }, ADMIN, ACCESS);
-  var off = await hook({ a: 1 }, { 'x-hook-secret': 's3cret' });
+  var off = await hook({ a: 1 });
   assert.equal(off.status, 403);
   assert.match(off.body.message, /turned off/);
+});
+
+test('a notification made before keys still takes its old X-Hook-Secret, until it gets a key', async function(t) {
+  if (skip) return t.skip(skip);
+  await knex('notifications').where({ id: notification.id }).update({ apiKey: null, secretHash: null, secret: 'old-s3cret', enabled: true });
+  assert.equal((await hook({ a: 1 }, { 'x-hook-secret': 'wrong' })).status, 403);
+  var ok = await hook({ a: 1 }, { 'x-hook-secret': 'old-s3cret' });
+  assert.equal(ok.status, 202);
+  await finished(ok.body.dataArray[0].runId);
+  // Saving it gives it a key; the old secret then no longer opens it.
+  var records = factory.stores().records;
+  var saved = await records.save('notification_edit', { id: notification.id, values: Object.assign({}, notification, { enabled: true }) }, ADMIN, ACCESS);
+  assert.match(saved.apiKey, /^hk_/);
+  assert.equal((await hook({ a: 1 }, { 'x-hook-secret': 'old-s3cret' })).status, 401);
+});
+
+test('a text design goes by the slack sender, as plain words, escaped for Slack', async function(t) {
+  if (skip) return t.skip(skip);
+  var text = await factory.designs().save('text', null, { kind: 'xeplr-text', version: 1, name: 'Short note', text: 'Order {{order_id}} is {{current_status}} <b>' }, ADMIN);
+  var records = factory.stores().records;
+  var line = await records.save('notification_line_edit', { values: { notificationId: notification.id, designId: text.id, sender: 'slack', channel: '#shipments', enabled: true, whenField: 'current_status', whenOp: 'eq', whenValue: 'NOTE' } }, ADMIN, ACCESS);
+  var row = await knex('notifications').where({ id: notification.id }).first();
+  var pressed = await factory.stores().functions.press('notification_edit', 'newSecret', { id: notification.id }, ADMIN, ACCESS);
+  keys = { apiKey: row.apiKey, secret: pressed.message.split(': ').pop() };
+
+  posts.length = 0;
+  var r = await hook({ order_id: 'GA2000', current_status: 'NOTE' });
+  assert.equal(r.status, 202, JSON.stringify(r.body));
+  var run = await finished(r.body.dataArray[0].runId);
+  assert.equal(run.status, 'success', JSON.stringify(run.error));
+  var plain = posts.filter(function(p) { return !p.attachments; });
+  assert.equal(plain.length, 1);
+  assert.equal(plain[0].channel, 'C1');
+  assert.equal(plain[0].text, 'Order GA2000 is NOTE &lt;b&gt;');
+
+  var listed = await factory.stores().functions.rows('slack_design_board', 'textList', {}, ADMIN, ACCESS);
+  assert.deepEqual(listed.rows.map(function(x) { return x.name; }), ['Short note']);
+  await records.remove('notification_line_edit', line.id, ADMIN, ACCESS);
 });
 
 test('a design a line sends with cannot be deleted; an unused one can', async function(t) {
@@ -299,7 +365,7 @@ test('a design a line sends with cannot be deleted; an unused one can', async fu
   });
   var spare = await factory.designs().save('slack', null, Object.assign({}, DESIGN, { name: 'Spare' }), ADMIN);
   await fns.press('slack_design_board', 'removeDesign', { id: spare.id }, ADMIN, ACCESS);
-  var listed = await fns.rows('slack_design_board', null, {}, ADMIN, ACCESS);
+  var listed = await fns.rows('slack_design_board', 'list', {}, ADMIN, ACCESS);
   assert.deepEqual(listed.rows.map(function(r) { return r.name; }), ['Shipment update']);
   assert.equal(listed.rows[0].usedByText, 'Shiprocket updates → #shipments, Shiprocket updates → #ops-alerts');
 });

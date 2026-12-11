@@ -93,6 +93,14 @@
     {
       "path": "/designs/new",
       "reason": "The Slack message designer, for a new design — see /designs/:id."
+    },
+    {
+      "path": "/designs/text/:id",
+      "reason": "The text message designer is a tool for building, used on a computer — like the form designer. It is @xeplr/ui-factory's TextDesignerPage."
+    },
+    {
+      "path": "/designs/text/new",
+      "reason": "The text message designer, for a new design — see /designs/text/:id."
     }
   ]
 }

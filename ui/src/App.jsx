@@ -169,6 +169,8 @@ export default function App() {
         <Route path="/notifications/new" element={<EditNotification />} />
         <Route path="/notifications/:id" element={<EditNotification />} />
         <Route path="/designs" element={<Designs />} />
+        <Route path="/designs/text/new" element={<DesignEditor kind="text" />} />
+        <Route path="/designs/text/:id" element={<DesignEditor kind="text" />} />
         <Route path="/designs/new" element={<DesignEditor />} />
         <Route path="/designs/:id" element={<DesignEditor />} />
         <Route path="/calls" element={<Calls />} />

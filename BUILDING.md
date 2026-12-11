@@ -276,9 +276,9 @@ What this app is for, and all of it clicks — in the side rail, not Configure U
 | Step | Where | Notes |
 |---|---|---|
 | A Slack connection | settings → **Connections** → New → **Slack** | a bot (the Slack app's *Bot User OAuth Token*; **Test** names the workspace; one per workspace) or an incoming webhook (one channel) |
-| A message design | **Designs** → + New | blocks against a sample of what the sender posts; **Send a test** to a channel. A real call becomes the sample under *Use a call a sender made…* |
-| A notification | **Notifications** → + New → Save | its address (and secret header) shows under *Where senders post* |
-| Where it goes | the notification → **Lines** → + New | a design, a channel (typed, picked from every Slack connection's channels and webhooks), and *only when* |
+| A message design | **Designs** → + New (text or Slack) | words or blocks against a sample of what the sender posts; **Send a test** to a channel. A real call becomes the sample under *Use a call a sender made…* |
+| A notification | **Notifications** → + New → Save | its address and API key show under *Where senders post*; **New secret** shows the secret once |
+| Where it goes | the notification → **Lines** → + New | a design, who sends it (*Sent by*), a channel (typed, picked from every Slack connection's channels and webhooks), and *only when* |
 | What happened | **Calls** | every call (a run of the notifier's workflow), each line's result, **Send again** |
 
 Code only for what the designer cannot do yet:
@@ -286,7 +286,8 @@ Code only for what the designer cannot do yet:
 | I want… | Where |
 |---|---|
 | a new kind of block, or a new `{{value\|format}}` | `@xeplr/ui-factory` → `src/slack.js` (`SLACK_BLOCKS`, `SLACK_FORMATS`) — every app with the designer gets it |
-| a different rule for how a message is posted (retry longer, post into a thread) | `@xeplr/actions` → `lib/builtins/slack-send.js` — every app gets it |
+| a different rule for how a message is posted (retry longer, post into a thread) | `@xeplr/actions` → `lib/builtins/notify-slack.js` (and `lib/notify/slackPost.js`) — every app gets it |
+| another way to send (email, SMS, Teams) | a sender: `registerSender({ name, kinds, inputSchema, send })` from `@xeplr/actions`, then an option in the line form's *Sent by* dropdown |
 | what a call is sent with (which lines, what data) | `api/lib/notifier.js` (`hookSource`) |
 | more in a list — a column on Calls | the `row` of `runsList` in `api/functions/slack.js`, and the column in its screen |
 | several *only when* conditions on one line | not yet: one per line today (`whenField`, `whenOp`, `whenValue`); add a line per case meanwhile |

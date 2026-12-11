@@ -2,12 +2,14 @@
 // are the libraries' own; this file only names them and says this app's words.
 //
 //   screen                    names                          event          from
-//   notification_edit         notificationBeforeSave         beforeSave     here: a new one gets its hook id; it never changes
-//                             notificationAddress            recordDetails  here: the address, the secret header
+//   notification_edit         notificationBeforeSave         beforeSave     here: a new one gets its hook id and API key; neither changes
+//                             newNotificationSecret          button         here: a new secret, shown once (only its hash is kept)
+//                             notificationAddress            recordDetails  here: the address, the API key, the headers
 //   notification_line_edit    notificationLineBeforeSave     beforeSave     here: the channel typed → @xeplr/connections slackChannels.pick
 //                             slackChannels                  suggest        @xeplr/connections (fills slackChannelId, slackConnectionId)
 //                             payloadPaths                   suggest        here: values senders posted
-//   slack_design_board        designList / removeDesign      listRows/button @xeplr/factory designFunctions
+//   slack_design_board        textDesignList / removeTextDesign  listRows/button @xeplr/factory designFunctions (text)
+//                             designList / removeDesign      listRows/button @xeplr/factory designFunctions (slack)
 //   call_board                callList / resendCall          listRows/button @xeplr/workflow-api runsList (the workflow's runs)
 
 var { register } = require('@xeplr/actions');
@@ -23,27 +25,58 @@ var NO_VALUE_OPS = ['isEmpty', 'notEmpty'];
 register({
   name: 'notificationBeforeSave',
   event: 'beforeSave',
-  description: 'Gives a new notification the address senders post to (a hook id nobody can guess). An existing one keeps its address, whatever the form sends.',
+  description: 'Gives a new notification the address senders post to (a hook id nobody can guess) and its API key. An existing one keeps both, whatever the form sends; the key and the secret\'s hash never come from the form.',
   execute: function(ctx) {
     var name = String(ctx.values.name || '').replace(/\s+/g, ' ').trim();
     if (!name) ctx.reject('Give the notification a name', { field: 'name' });
-    var hookId = ctx.previous && ctx.previous.hookId ? ctx.previous.hookId : notifier.newHookId();
-    var secret = String(ctx.values.secret || '').trim();
-    return Object.assign({}, ctx.values, { name: name, hookId: hookId, secret: secret || null });
+    var prev = ctx.previous || {};
+    var v = Object.assign({}, ctx.values, { name: name, hookId: prev.hookId || notifier.newHookId() });
+    if (prev.apiKey && prev.secretHash) {
+      v.apiKey = prev.apiKey;
+      v.secretHash = prev.secretHash;
+    } else {
+      // A new notification (or one made before keys): a key, and the hash of a
+      // secret nobody has seen — "New secret" gives one to send.
+      var keys = notifier.newKeys();
+      v.apiKey = keys.apiKey;
+      v.secretHash = keys.secretHash;
+    }
+    v.secret = prev.secret || null;
+    return v;
+  }
+});
+
+register({
+  name: 'newNotificationSecret',
+  event: 'button',
+  description: 'Makes a new secret for the notification\'s API key and shows it once. The old secret stops working at once; only the new one\'s hash is kept.',
+  inputSchema: [],
+  execute: async function(args) {
+    var s = args.system;
+    var r = s.record || {};
+    var made = notifier.newSecret();
+    var patch = { secretHash: made.secretHash, secret: null };
+    if (!r.apiKey) patch.apiKey = notifier.newKeys().apiKey;
+    var knex = await require('../db/setup');
+    await knex('notifications').where({ id: String(s.id) }).update(patch);
+    return { message: 'New secret — copy it now, it is not shown again: ' + made.secret };
   }
 });
 
 register({
   name: 'notificationAddress',
   event: 'recordDetails',
-  description: 'Where senders post this notification\'s calls, and the header its secret goes in.',
+  description: 'Where senders post this notification\'s calls, its API key, and the headers the key and secret go in.',
   execute: function(ctx) {
     var r = ctx.record || {};
     if (!r.hookId) return { sections: [] };
-    var rows = [
-      { label: 'Address (POST, JSON)', text: notifier.hookAddress(r.hookId) },
-      { label: 'Secret', text: r.secret ? 'Send it in the X-Hook-Secret header' : 'None — anyone with the address can post' }
-    ];
+    var rows = [{ label: 'Address (POST, JSON)', text: notifier.hookAddress(r.hookId) }];
+    if (r.apiKey) {
+      rows.push({ label: 'API key', text: r.apiKey });
+      rows.push({ label: 'Headers', text: 'X-Api-Key: the key · X-Api-Secret: the secret (New secret makes one)' });
+    } else {
+      rows.push({ label: 'Secret', text: r.secret ? 'Send it in the X-Hook-Secret header' : 'None — anyone with the address can post' });
+    }
     if (!r.enabled) rows.push({ label: 'Turned off', text: 'Calls are refused until it is enabled again', tone: 'warning' });
     return { sections: [{ title: '', rows: rows }] };
   }
@@ -69,8 +102,11 @@ register({
     }
     (await notifier.recentCalls(20)).forEach(function(c) { take(c.payload); });
     var designs = factory.designs();
-    var all = await designs.list('slack');
-    for (var i = 0; i < all.length; i++) take(((await designs.get('slack', all[i].id)).document || {}).sample);
+    var kinds = ['text', 'slack'];
+    for (var k = 0; k < kinds.length; k++) {
+      var all = await designs.list(kinds[k]);
+      for (var i = 0; i < all.length; i++) take(((await designs.get(kinds[k], all[i].id)).document || {}).sample);
+    }
     var out = [];
     seen.forEach(function(value, path) {
       if (want && path.toLowerCase().indexOf(want) === -1) return;
@@ -86,6 +122,7 @@ register({
   description: 'Finds the channel typed among the saved Slack connections\' channels (when it was not picked from the list), and makes the "only when" whole or empty.',
   execute: async function(ctx) {
     var v = Object.assign({}, ctx.values);
+    v.sender = v.sender || 'slack';
     var typed = String(v.channel || '').trim();
     if (!typed) ctx.reject('Choose the channel to post in', { field: 'channel' });
 
@@ -118,6 +155,7 @@ register({
 
 // ── slack_design_board ───────────────────────────────────────────────────
 
+factory.designFunctions({ kind: 'text', list: 'textDesignList', remove: 'removeTextDesign', usedBy: notifier.usedBy, when: notifier.when }).forEach(register);
 factory.designFunctions({ kind: 'slack', list: 'designList', remove: 'removeDesign', usedBy: notifier.usedBy, when: notifier.when }).forEach(register);
 
 // ── call_board ───────────────────────────────────────────────────────────

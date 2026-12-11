@@ -1,7 +1,8 @@
-// DESIGNS — the Slack messages notifications send. The list is the
-// "slack_design_board" screen (rows from api/functions/slack.js designList,
-// Delete = its removeDesign button); a design opens in the Slack designer
-// (DesignEditor.jsx).
+// DESIGNS — the messages notifications send. The "slack_design_board" screen
+// has two lists: text designs (node "textList": rows from
+// api/functions/slack.js textDesignList, Delete = removeTextDesign) and Slack
+// designs (node "list": designList / removeDesign). A design opens in its
+// designer (DesignEditor.jsx), chosen by the list it was opened from.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FactoryScreen } from '@xeplr/ui-factory'
@@ -24,7 +25,10 @@ export default function Designs() {
           document={screen}
           {...factory.screenProps}
           urlKey="designs"
-          onOpenRecord={({ id }) => navigate(id ? `/designs/${id}` : '/designs/new')}
+          onOpenRecord={({ id, node }) => {
+            const base = node && node.id === 'textList' ? '/designs/text' : '/designs'
+            navigate(id ? `${base}/${id}` : `${base}/new`)
+          }}
         />
       )}
     </div>

@@ -35,6 +35,10 @@
             "label": "Channel"
           },
           {
+            "field": "sender",
+            "label": "Sent by"
+          },
+          {
             "field": "whenField",
             "label": "Value at"
           },

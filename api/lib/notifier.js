@@ -2,15 +2,18 @@
 // library's:
 //
 //   a sender POSTs   /api/workflow/public/hooks/<hookId>   (@xeplr/workflow-api)
+//                    with X-Api-Key + X-Api-Secret (the notification's own)
 //   the address      → hookSource() below: the notification with that hook id,
-//                      its secret, on/off, and its lines — each line's design
-//                      (the WHOLE document), Slack connection, channel, only-when
+//                    its API key and the secret's hash, on/off, and its lines —
+//                    each line's design (the WHOLE document, text or Slack),
+//                    sender, connection, channel, only-when
 //   the run          the one workflow below (keepWorkflow): one step,
-//                      slack-send (@xeplr/actions), given what was posted and
-//                      the lines — it checks each line's only-when, fills the
-//                      design, posts, and says what each line did
+//                    notify (@xeplr/actions), given what was posted and the
+//                    lines — it checks each line's only-when, fills the
+//                    design, hands it to the line's sender, and says what each
+//                    line did
 //   the calls        are that workflow's runs (functions/slack.js: runsList)
-//   the designs      @xeplr/factory's factory_designs (store + the designer's routes)
+//   the designs      @xeplr/factory's factory_designs (store + the designers' routes)
 //
 // Notifications and their lines are forms (screens/), in this app's database.
 
@@ -23,12 +26,12 @@ var TIME_ZONE = 'Asia/Kolkata';
 
 var WORKFLOW = {
   key: KEY,
-  name: 'Slack notifier',
-  description: 'A call to a notification\'s address → its lines, each posted to Slack.',
+  name: 'Notifier',
+  description: 'A call to a notification\'s address → its lines, each sent by its sender.',
   steps: [{
     stepKey: 'send',
-    name: 'Post to Slack',
-    actionName: 'slack-send',
+    name: 'Send',
+    actionName: 'notify',
     values: { data: '{trigger.body}', lines: '{trigger.data.lines}' }
   }]
 };
@@ -41,13 +44,26 @@ async function hasTable(knex, name) {
   return knex.schema.hasTable(name);
 }
 
-/** One notification line, as slack-send's `lines` takes it. */
+// The kinds a line's design can be; the designs table knows which one it is.
+var KINDS = ['text', 'slack'];
+
+/** A design by id, whichever kind it is. null: not there (deleted). */
+async function designOf(id) {
+  if (!id) return null;
+  for (var i = 0; i < KINDS.length; i++) {
+    var d = await factory.designs().get(KINDS[i], id).catch(function() { return null; });
+    if (d) return d.document;
+  }
+  return null;
+}
+
+/** One notification line, as notify's `lines` takes it. */
 async function lineOf(line) {
-  var design = await factory.designs().get('slack', line.designId).catch(function() { return null; });
   return {
     label: line.channel || null,
-    message: design ? design.document : null,
-    slackConnectionInfoId: line.slackConnectionId,
+    design: await designOf(line.designId),
+    sender: line.sender || 'slack',
+    connectionInfoId: line.slackConnectionId,
     channel: line.slackChannelId || String(line.channel || '').replace(/^#/, ''),
     when: line.whenField ? [{ field: line.whenField, op: line.whenOp || 'eq', value: line.whenValue === null ? '' : line.whenValue }] : []
   };
@@ -62,17 +78,38 @@ async function hookSource(hookId) {
   var lines = (await hasTable(knex, 'notification_lines'))
     ? await knex('notification_lines').where({ notificationId: n.id, isActive: true, enabled: true }).orderBy('recordCreatedDate')
     : [];
-  return {
+  // A notification with its own API key asks for X-Api-Key + X-Api-Secret;
+  // one made before keys (no apiKey yet) still takes its old X-Hook-Secret.
+  var caller = n.apiKey && n.secretHash
+    ? { apiKey: n.apiKey, secretHash: n.secretHash }
+    : { secret: n.secret || null };
+  return Object.assign({
     workflowKey: KEY,
-    secret: n.secret || null,
     enabled: Boolean(n.enabled),
     data: { notificationId: n.id, notificationName: n.name, lines: await Promise.all(lines.map(lineOf)) }
-  };
+  }, caller);
+}
+
+/** A new API key, and a secret with its hash: the secret is shown once, only the hash is kept. */
+function newKeys() {
+  var secret = engine.hooks.newApiSecret();
+  return { apiKey: engine.hooks.newApiKey(), secret: secret, secretHash: engine.hooks.hashSecret(secret) };
+}
+
+/** A new secret for a key already given. */
+function newSecret() {
+  var secret = engine.hooks.newApiSecret();
+  return { secret: secret, secretHash: engine.hooks.hashSecret(secret) };
 }
 
 /** At start, after workflow is up: the workflow kept as described, and the addresses known. */
 async function start() {
   await engine.keepWorkflow(WORKFLOW);
+  // Lines made before senders were chosen were Slack's: say so.
+  var knex = await db();
+  if (await hasTable(knex, 'notification_lines') && await knex.schema.hasColumn('notification_lines', 'sender')) {
+    await knex('notification_lines').whereNull('sender').update({ sender: 'slack' });
+  }
   engine.registerHookSource(hookSource);
 }
 
@@ -110,4 +147,4 @@ function when(at) {
   return new Intl.DateTimeFormat('en-IN', { timeZone: TIME_ZONE, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
 }
 
-module.exports = { KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, hookAddress: hookAddress, recentCalls: recentCalls, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };
+module.exports = { KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };
