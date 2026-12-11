@@ -1,0 +1,50 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "notification_line_list",
+  "name": "Notification lines",
+  "units": "fraction",
+  "aspect": 1,
+  "width": 800,
+  "nodes": [
+    {
+      "id": "list",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.8,
+      "z": 1,
+      "props": {
+        "title": "Notification lines",
+        "pageSize": 10,
+        "actions": [
+          "new",
+          "edit",
+          "delete"
+        ],
+        "openIn": "popup",
+        "editScreen": "notification_line_edit",
+        "columns": [
+          {
+            "field": "designId",
+            "label": "Design"
+          },
+          {
+            "field": "channel",
+            "label": "Channel"
+          },
+          {
+            "field": "whenField",
+            "label": "Value at"
+          },
+          {
+            "field": "enabled",
+            "label": "Enabled"
+          }
+        ]
+      }
+    }
+  ],
+  "source": "notification_lines"
+}

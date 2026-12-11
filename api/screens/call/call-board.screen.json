@@ -1,0 +1,98 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "call_board",
+  "name": "Calls",
+  "units": "fraction",
+  "aspect": 1,
+  "width": 1100,
+  "source": "notification_calls",
+  "nodes": [
+    {
+      "id": "list",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.9,
+      "z": 1,
+      "props": {
+        "title": "Calls senders made",
+        "rowsFrom": "callList",
+        "actions": [],
+        "grow": true,
+        "pageSize": 50,
+        "refreshEvery": 30,
+        "search": {
+          "placeholder": "Search notification or what was posted"
+        },
+        "filters": [
+          {
+            "key": "all",
+            "label": "All"
+          },
+          {
+            "key": "sent",
+            "label": "Sent"
+          },
+          {
+            "key": "failed",
+            "label": "Failed"
+          },
+          {
+            "key": "skipped",
+            "label": "Skipped"
+          },
+          {
+            "key": "refused",
+            "label": "Refused"
+          }
+        ],
+        "dateRange": {
+          "label": "Received",
+          "default": "last7"
+        },
+        "empty": "No calls yet. Give a notification's address to a sender.",
+        "rowMenu": [
+          {
+            "label": "Send again",
+            "action": "run",
+            "id": "resendCall",
+            "run": "resendCall",
+            "when": [
+              {
+                "field": "status",
+                "op": "neq",
+                "value": "refused"
+              }
+            ]
+          }
+        ],
+        "columns": [
+          {
+            "field": "receivedAt",
+            "label": "Received",
+            "text": "receivedText"
+          },
+          {
+            "field": "notificationName",
+            "label": "Notification",
+            "sub": "linesText"
+          },
+          {
+            "field": "status",
+            "label": "Result",
+            "text": "statusText",
+            "display": "chip",
+            "toneFrom": "tone"
+          },
+          {
+            "field": "preview",
+            "label": "What was posted",
+            "sortable": false
+          }
+        ]
+      }
+    }
+  ]
+}

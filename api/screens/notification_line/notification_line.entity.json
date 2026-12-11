@@ -1,0 +1,26 @@
+{
+  "entity": "notification line",
+  "columns": 2,
+  "fields": [
+    { "label": "Notification", "type": "dropdown", "table": "notifications", "required": true },
+    { "label": "Design", "type": "dropdown", "table": "slack_designs", "required": true },
+    { "label": "Channel", "type": "autocomplete", "suggestFrom": "slackChannels", "minChars": 1, "required": true,
+      "placeholder": "Type a channel's name" },
+    { "label": "Channel id", "hidden": true },
+    { "label": "Connection id", "hidden": true },
+    { "label": "Enabled", "type": "checkbox", "default": true },
+    { "type": "label", "text": "Only when — leave blank to send every call", "variant": "subheading" },
+    { "label": "Value at", "name": "whenField", "type": "autocomplete", "suggestFrom": "payloadPaths", "minChars": 1,
+      "placeholder": "e.g. current_status" },
+    { "label": "Test", "name": "whenOp", "type": "dropdown",
+      "options": [
+        { "id": "eq", "name": "is" }, { "id": "neq", "name": "is not" },
+        { "id": "contains", "name": "contains" }, { "id": "notContains", "name": "does not contain" },
+        { "id": "startsWith", "name": "starts with" },
+        { "id": "gt", "name": "is more than" }, { "id": "lt", "name": "is less than" },
+        { "id": "notEmpty", "name": "is not blank" }, { "id": "isEmpty", "name": "is blank" }
+      ] },
+    { "label": "Value", "name": "whenValue", "validation": { "maxLength": 500 } }
+  ],
+  "listColumns": ["designId", "channel", "whenField", "enabled"]
+}

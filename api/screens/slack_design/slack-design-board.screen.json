@@ -1,0 +1,66 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "slack_design_board",
+  "name": "Designs",
+  "units": "fraction",
+  "aspect": 1,
+  "width": 1000,
+  "source": "slack_designs",
+  "nodes": [
+    {
+      "id": "list",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.9,
+      "z": 1,
+      "props": {
+        "title": "Slack message designs",
+        "rowsFrom": "designList",
+        "actions": [
+          "new"
+        ],
+        "openIn": "page",
+        "editScreen": "slack_design_board",
+        "rowOpen": true,
+        "grow": true,
+        "pageSize": 50,
+        "search": {
+          "placeholder": "Search designs"
+        },
+        "empty": "No designs yet — + New makes one.",
+        "rowMenu": [
+          {
+            "label": "Open",
+            "action": "open"
+          },
+          {
+            "label": "Delete",
+            "action": "run",
+            "id": "removeDesign",
+            "run": "removeDesign"
+          }
+        ],
+        "columns": [
+          {
+            "field": "name",
+            "label": "Design",
+            "sub": "blocksText"
+          },
+          {
+            "field": "usedBy",
+            "label": "Used by",
+            "text": "usedByText"
+          },
+          {
+            "field": "changedAt",
+            "label": "Changed",
+            "text": "changedText"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,231 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "notification_line_edit",
+  "name": "Notification line",
+  "units": "fraction",
+  "aspect": 0.62,
+  "width": 800,
+  "params": [
+    {
+      "name": "notificationId"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "label",
+      "type": "label",
+      "x": 0.04,
+      "y": 0.065,
+      "w": 0.92,
+      "h": 0.113,
+      "z": 1,
+      "props": {
+        "text": "Notification line",
+        "variant": "heading"
+      }
+    },
+    {
+      "id": "notificationId",
+      "type": "dropdown",
+      "x": 0.04,
+      "y": 0.839,
+      "w": 0.29,
+      "h": 0.129,
+      "z": 2,
+      "props": {
+        "label": "Notification",
+        "placeholder": "Select…",
+        "data": {
+          "source": "table",
+          "table": "notifications"
+        },
+        "required": true,
+        "name": "notificationId",
+        "default": "{params.notificationId}"
+      }
+    },
+    {
+      "id": "designId",
+      "type": "dropdown",
+      "x": 0.04,
+      "y": 0.242,
+      "w": 0.4475,
+      "h": 0.129,
+      "z": 3,
+      "props": {
+        "label": "Design",
+        "placeholder": "Select…",
+        "data": {
+          "source": "table",
+          "table": "slack_designs"
+        },
+        "required": true,
+        "name": "designId"
+      }
+    },
+    {
+      "id": "channel",
+      "type": "autocomplete",
+      "x": 0.5125,
+      "y": 0.242,
+      "w": 0.4475,
+      "h": 0.129,
+      "z": 4,
+      "props": {
+        "label": "Channel",
+        "placeholder": "Type a channel's name",
+        "required": true,
+        "suggestFrom": "slackChannels",
+        "minChars": 1,
+        "name": "channel"
+      }
+    },
+    {
+      "id": "channelId",
+      "type": "text",
+      "x": 0.35,
+      "y": 0.839,
+      "w": 0.29,
+      "h": 0.129,
+      "z": 5,
+      "props": {
+        "label": "Channel id",
+        "hidden": true,
+        "name": "channelId"
+      }
+    },
+    {
+      "id": "connectionId",
+      "type": "text",
+      "x": 0.67,
+      "y": 0.839,
+      "w": 0.29,
+      "h": 0.129,
+      "z": 6,
+      "props": {
+        "label": "Connection id",
+        "hidden": true,
+        "name": "connectionId"
+      }
+    },
+    {
+      "id": "enabled",
+      "type": "checkbox",
+      "x": 0.04,
+      "y": 0.427,
+      "w": 0.4475,
+      "h": 0.081,
+      "z": 7,
+      "props": {
+        "label": "Enabled",
+        "default": true,
+        "name": "enabled"
+      }
+    },
+    {
+      "id": "label2",
+      "type": "label",
+      "x": 0.04,
+      "y": 0.548,
+      "w": 0.92,
+      "h": 0.089,
+      "z": 8,
+      "props": {
+        "text": "Only when — leave blank to send every call",
+        "variant": "subheading"
+      }
+    },
+    {
+      "id": "whenField",
+      "type": "autocomplete",
+      "x": 0.04,
+      "y": 0.669,
+      "w": 0.29,
+      "h": 0.129,
+      "z": 9,
+      "props": {
+        "label": "Value at",
+        "placeholder": "e.g. current_status",
+        "name": "whenField",
+        "suggestFrom": "payloadPaths",
+        "minChars": 1
+      }
+    },
+    {
+      "id": "whenOp",
+      "type": "dropdown",
+      "x": 0.35,
+      "y": 0.669,
+      "w": 0.29,
+      "h": 0.129,
+      "z": 10,
+      "props": {
+        "label": "Test",
+        "placeholder": "Select…",
+        "data": {
+          "source": "static",
+          "options": [
+            {
+              "id": "eq",
+              "name": "is"
+            },
+            {
+              "id": "neq",
+              "name": "is not"
+            },
+            {
+              "id": "contains",
+              "name": "contains"
+            },
+            {
+              "id": "notContains",
+              "name": "does not contain"
+            },
+            {
+              "id": "startsWith",
+              "name": "starts with"
+            },
+            {
+              "id": "gt",
+              "name": "is more than"
+            },
+            {
+              "id": "lt",
+              "name": "is less than"
+            },
+            {
+              "id": "notEmpty",
+              "name": "is not blank"
+            },
+            {
+              "id": "isEmpty",
+              "name": "is blank"
+            }
+          ]
+        },
+        "name": "whenOp"
+      }
+    },
+    {
+      "id": "whenValue",
+      "type": "text",
+      "x": 0.67,
+      "y": 0.669,
+      "w": 0.29,
+      "h": 0.129,
+      "z": 11,
+      "props": {
+        "label": "Value",
+        "name": "whenValue",
+        "validation": {
+          "maxLength": 500
+        }
+      }
+    }
+  ],
+  "source": "notification_lines",
+  "events": {
+    "beforeSave": "notificationLineBeforeSave"
+  }
+}

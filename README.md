@@ -1,0 +1,238 @@
+# xeplr-slack-notifier
+
+**Turn any webhook into a Slack message you designed.** Shiprocket says a
+parcel moved, a form tool says somebody signed up, a shop says an order was
+paid: each sender gets **one address** of its own, and what it posts becomes a
+Slack message laid out the way you drew it — in the channel you chose, only
+when you said so.
+
+Open source (MIT). An xeplr application, created by [`@xeplr/cli`](https://www.npmjs.com/package/@xeplr/cli).
+
+## How it works
+
+```
+a sender POSTs JSON ─▶ /api/hooks/<hook id> ─▶ the notification ─▶ each of its lines:
+                       (one per notification)                       only when …?  ─▶ its design, filled ─▶ its channel
+```
+
+| | what it is | where |
+|---|---|---|
+| **Design** | a Slack message, drawn in Slack's own blocks (heading, text, fields, *each item* of a list, picture, buttons, divider, small print) against a **sample** of what the sender posts. `{{order_id}}` puts a value in; `{{amount\|money}}`, `\|date`, `\|upper`… format it. The preview is the message Slack would get for the sample. | rail → **Designs** |
+| **Notification** | one kind of call — "Shiprocket shipment updates". Saving it gives it an address nobody can guess (`/api/hooks/<24 characters>`); an optional **secret** must then come in the `X-Notifier-Secret` header. Turn it off to refuse its calls. | rail → **Notifications** |
+| **Line** | one design to one channel, on a notification. Several lines send the same call to several channels, each in its own layout. **Only when** — a value in the call, a test, a value (`current_status` *is* `DELIVERED`) — leave it blank to send every call. | a notification → **Lines** |
+| **Call** | every call a sender made: what was posted, what each line did, and Slack's answer. **Send again** on any of them. A designer's **Use a call a sender made…** takes a real one as the sample. | rail → **Calls** |
+| **Slack bot** | the Slack app that posts — its *Bot User OAuth Token* (`xoxb-…`), saved in **Settings → Connections → Slack**, sealed like every login there. Several bots (several workspaces) are fine: a line's channel says which. | settings → **Connections** |
+
+### Set it up
+
+1. **Make a Slack app** at api.slack.com/apps → *From scratch*. Under **OAuth & Permissions** give the bot `chat:write`, `chat:write.public`, `channels:read` and `groups:read`, then **Install to Workspace** and copy the *Bot User OAuth Token*.
+2. **Settings → Connections → New → Slack**: paste the token; **Test** says which workspace and bot it is.
+3. **Designs → + New**: paste what the sender posts as the sample (or wait for its first call and pick it under *Use a call a sender made…*), add blocks, **Save**, **Send a test** to a channel.
+4. **Notifications → + New**: a name, **Save**. Open it: *Where senders post* is the address to give the sender.
+5. On the notification, **Lines → + New**: the design, the channel (type part of its name and pick it), and *only when* if it should not go every time.
+6. Give the sender the address. Each call is on **Calls**.
+
+A private channel needs the bot invited first (`/invite @your-bot`); a public one does not.
+
+### For senders
+
+```sh
+curl -X POST https://<your app>/api/hooks/<hook id> \
+  -H 'Content-Type: application/json' \
+  -H 'X-Notifier-Secret: <the secret, if the notification has one>' \
+  -d '{ "order_id": "GA1025", "current_status": "DELIVERED" }'
+```
+
+| answer | means |
+|---|---|
+| `202 { received: true, call }` | taken; Slack is posted to right after (the sender is never kept waiting for Slack) |
+| `404` | no notification has this address |
+| `403` | the notification is turned off, or the secret does not match |
+| `400` | the body is not a JSON object |
+
+Slack's "slow down" is waited out as Slack asks (up to 30 s), and a Slack that
+does not answer is tried again after 1, 2 and 4 seconds. Whatever still fails
+is on **Calls**, with Slack's reason in plain words.
+
+### What it keeps
+
+| table | made by | holds |
+|---|---|---|
+| `notifications`, `notification_lines` | publishing their forms (`api/screens/`) | one row per notification and per line, a column per field |
+| `slack_designs` | `api/migrations/0003_slack.sql` | a design: its name, and the design document (the designer's, kind `xeplr-slack`) |
+| `notification_calls` | `api/migrations/0003_slack.sql` | every call: the payload as it came, each line's result, the status |
+| `connection_info` | `@xeplr/connections` | the Slack bots' tokens, encrypted with `ENCRYPTION_KEY` |
+
+No new settings: the app runs on what every xeplr app has. The address shown
+for a notification uses the app's own address — the one sign-up emails link to
+(`AUTH_ACTIVATION_URL`).
+
+```
+xeplr-slack-notifier/
+├─ api/        the API and the sign-in service          → api/README.md
+├─ ui/         the React app                           → ui/README.md
+├─ mobile/     the same app on a phone, drawn natively  → mobile/README.md
+├─ BUILDING.md every step of building the app: what is a click, what needs a function
+├─ CLAUDE.md   how to change this app — for Claude, and a good read for people
+└─ .claude/    Claude Code's ui-builder agent and the guard that asks you before UI is drawn by hand
+```
+
+## Start it
+
+Needs **PostgreSQL** and **Redis** running.
+
+```bash
+cd api && npm run start-auth     # sign-in           http://localhost:19161
+cd api && npm run start-api      # the API           http://localhost:19162
+cd ui  && npm run dev            # the app           http://localhost:19160
+```
+
+Open http://localhost:19160 and sign in as `admin@xeplr-slack-notifier.local`.
+
+Flows (`@xeplr/workflow-api`) run **inside the API**, in a database of their
+own that the API creates on first start — nothing else to start. Their clock,
+`@xeplr/jobs` (schedules, Wait boxes running out, reminders), starts with them,
+in a database of its own (`DB_JOBS`), also created on first start.
+
+## Where each address goes
+
+The browser only ever calls **paths** on the app's own address — never a port.
+What serves each path is decided in ONE place per environment: Vite's dev proxy
+locally (`ui/vite.config.js`, from `ui/.env`), nginx in production.
+
+| path | served by | local (`ui/.env`) | production (nginx) |
+|---|---|---|---|
+| `/auth/api/…` | the sign-in service | `AUTH_URL` | `127.0.0.1:<AUTH_PORT>` |
+| `/api/workflow/…` | flows — `@xeplr/workflow-api`, inside the API | `API_URL` | `127.0.0.1:<XEPLR_SLACK_NOTIFIER_PORT>` |
+| `/api/hooks/…` | where senders post — **public**, no sign-in | `API_URL` | `127.0.0.1:<XEPLR_SLACK_NOTIFIER_PORT>` |
+| `/api/…`, `/health`, `/whoami` | the API | `API_URL` | `127.0.0.1:<XEPLR_SLACK_NOTIFIER_PORT>` |
+
+### Production
+
+**Settings never fail a deploy** (`@xeplr/setup`, `api/setup.schema.js`).
+Start the two services with the units in `deploy/` (`api.service`,
+`auth.service` — `Restart=always`, `NODE_ENV=production`). With no
+`api/production.env` yet — or one missing something only a person knows —
+the API does not exit: it serves **the setup page** on its own port
+(`https://<domain>/setup`, or `http://127.0.0.1:19162/setup`), behind a
+one-time code written to `api/SETUP_CODE` (read it on the server; it is never
+printed). The page asks for the database server and password, the database
+names, the data folder, the Super Admin's email and the domain; everything
+else is generated or worked out — the encryption key, the sign-in secret, the
+encrypted logins, the email links, and the first Super Admin password (in
+`api/FIRST_LOGIN`, never printed). Saving writes `api/production.env`, the
+services restart into it, and the API makes its databases. The sign-in
+service waits meanwhile instead of crash-looping. The API's port
+(`XEPLR_SLACK_NOTIFIER_PORT`) must be in the file (or the unit's environment) for the
+page to be reachable: copy `api/production.env.example` as a start.
+
+Mail (`SMTP_*`) is a feature: missing, the app runs and only the Super Admin
+can get in; `GET /setup/status` says what it needs.
+
+**After setup**, the Super Admin changes settings on **App settings** (the
+settings menu, top right; `@xeplr/ui-setup`). Generated values are never
+changeable there; secrets show only *set*; every live check (the database
+login) must pass; every change is recorded in `settings_audit` (names only,
+never values); then both services restart into it.
+
+Build the UI (`cd ui && npm run build`) and let nginx serve it and route the paths:
+
+```nginx
+server {
+  server_name app.example.com;
+  root /srv/xeplr-slack-notifier/ui/dist;
+
+  location /auth/api/     { proxy_pass http://127.0.0.1:19161; }
+  location /api/          { proxy_pass http://127.0.0.1:19162; }
+  location = /health      { proxy_pass http://127.0.0.1:19162; }
+  location = /whoami      { proxy_pass http://127.0.0.1:19162; }
+  location /setup         { proxy_pass http://127.0.0.1:19162; }   # setup page + /setup/status
+  location /              { try_files $uri /index.html; }   # the React app's own pages
+}
+```
+
+Every one of these checks the same sign-in token, so one login covers them all.
+
+## What is in it
+
+- **Sign-in** — login, register, password reset, profile, and the admin screens for users, roles and permissions (`@xeplr/auth`, `@xeplr/ui-account`).
+- **The notifier** — Notifications, Designs and Calls in the side rail (above). The forms are screens; the designer is `@xeplr/ui-factory`'s Slack designer (`SlackDesignerPage`); the Calls and Designs lists are function-fed lists (`api/functions/slack.js`); the work is `api/lib/notifier.js`.
+- **Tasks** — a sample built from screens: a list, and a form it opens on a page of its own, saved into an ordinary `tasks` table. The form is filled in over three steps and uses every control there is — text, a dropdown, radio buttons, a tick box, a date, a date and time, several tags at once, and a file.
+- **App settings** — in the settings menu, for Super Admin: every setting the install runs with (its env file), changed in place; the app restarts into the change, and every change is recorded (`@xeplr/setup`, `@xeplr/ui-setup`). Before the first setup the API serves a setup page instead — see Production.
+- **Connections** — in the settings menu, for admins: the systems this app reads from and writes to — a Google Sheet (upload the Google key file; it says which address to share each sheet with), a Shopify store, a database, another system's API, an S3 bucket. "Add a connection" asks *what* first, then only that type's fields; passwords and keys are stored encrypted and never shown again. A flow step or a job names a saved connection and gets its login only while it runs (`@xeplr/connections`, `@xeplr/ui-connections`).
+- **Configure UI** — in the settings menu, for Super Admin: every form (make one, design it, publish it, add it to the side rail), every flow (screens one after another — each screen's events, and where it goes next) and the side rail itself (rename, reorder, hide).
+- **Flows** — in the side rail: the journeys people can start, run by `@xeplr/workflow-api` inside the API.
+- **A phone app** — `mobile/` (Expo): every form added to the menu, its list, add / edit, its buttons and the journeys, drawn natively from what the server holds — no screen code, nothing to change when a form is added (see `mobile/README.md`).
+- **Functions** — `api/functions/`: your code, registered by event and picked by name in a screen's events or a flow step (see "Functions" below).
+
+## Create a new UI
+
+**[`BUILDING.md`](BUILDING.md) is the step-by-step guide** — masters, forms,
+the menu, roles and flows by clicking; buttons, worked-out lists, rules and
+emails as a function you write in `api/functions/` and then pick from a
+dropdown in the designer; and what still needs a page written by hand.
+
+- **Without code** — Configure UI → Forms → New form → design → Publish → Add to menu.
+- **With Claude** — open Claude in this folder and give it (change the name and the fields):
+
+  > Create a new UI for farming departments. One record is a farming department with: Name (required), Region (dropdown: North, South, East, West), Area in acres (number, at least 0), Started on (date), Notes (long text). Show Name, Region and Area in the list. Follow "Create a new UI" in CLAUDE.md.
+
+## Flows
+
+Your forms, one after another. Design one in **Configure UI → Flows**: pick the screens, and for each one say what runs around its records (its **events**) and where the journey goes once it is saved — a screen, a **function that decides**, or the end. Publish it, and people start it from **Flows** in the side rail (or at `/journey/<key>`). The run id joins the address once it starts, so a journey can be reloaded, left, or handed to someone else and opened on the step it is on.
+
+Flows are run by **`@xeplr/workflow-api`**, **inside this API** — `bin/www` starts it after the screens. Nothing else to start:
+
+| | |
+|---|---|
+| **Database** | its own, `DB_WORKFLOW` (`xeplr_slack_notifier_workflow`), beside this app's — a sub-product embedded in an app keeps its tables apart. Created and migrated the first time the API starts. Each screen still saves into its own table in `DB_API`. |
+| **Tenancy** | none, like the rest of this app — flows belong to the whole app. Workflow never creates companies or workspaces of its own. |
+| **Permissions** | each route checks the caller's (`List flows`, `Start flow run`, `Publish flow`…), granted by `@xeplr/workflow-api`'s `migrations-auth`, which `XEPLR_AUTH_MIGRATIONS` loads. |
+| **Its clock** | `@xeplr/jobs`, started with it, in a database of its own, `DB_JOBS` (`xeplr_slack_notifier_jobs`), created and migrated on first start. Workflow runs no timer: a flow on a schedule is a job, and everything that falls due with time — a Wait box running out, a reminder or an escalation, a run whose process died — is one system job, every minute. There are no jobs screens in this app; the jobs only run. |
+
+## Functions — your code, picked by name
+
+Code around a form's records — a check on save, an email after, a list narrowed to the user's own — is a **function** in `api/functions/`, registered with `@xeplr/actions` under the **event** it is for. A screen names it in its `events`; a flow step names a `decide` function to choose where to go next. The designer shows each event only the functions written for it, with what they are handed and return; the code stays in `api/functions/` and runs on the server.
+
+| event | runs | return |
+|---|---|---|
+| `beforeLoad` | before records are read | nothing, or a narrower `ctx.query` |
+| `beforeSave` | before a record is written | the values to save; `ctx.reject(message, { field })` refuses |
+| `afterSave` | once it is saved | (ignored) |
+| `beforeDelete` | before a delete | nothing; `ctx.reject` refuses |
+| `onError` | when load / save / delete failed | (ignored) |
+| `decide` | a flow step is done | the next step's key |
+
+A screen's **controls** name functions too, each picked from a dropdown in the designer:
+
+| event | named by | return |
+|---|---|---|
+| `button` | a button's **Runs** (Actions → Buttons) | `{ message }` |
+| `buttonOptions` | a checklist in a button's popup | the entries to tick |
+| `listRows` | a list's **Rows from** | `{ rows, counts, kpis }` |
+| `rowDetails` | a list column's **Hover box from** | the hover box's lines |
+| `recordDetails` | a Details control's **Details from** | `{ sections }` |
+| `feedEntries` | a Comments & history control's **Entries from** | the comments and events |
+| `suggest` | an Autocomplete field's **Suggestions from** | the suggestions |
+
+Every step of building the app — which are clicks, which need a function, and a recipe for each — is in **`BUILDING.md`**.
+
+`api/functions/index.js` registers two to start from: `tidyTaskTitle` (Tasks' `beforeSave`) and `byPriority` (a `decide`). A screen that names a function nobody registered is refused when it is published, by name.
+
+## Rules this app follows
+
+| Rule | Why |
+|---|---|
+| Records live in **real tables**, one column per field — never JSON. | Reports stay plain SQL. |
+| A **key** and a **label**, everywhere: code uses keys (form keys, menu keys); people read labels, renamed in Configure UI. | Renaming what people see never breaks code. |
+| **`REDIS_PREFIX`** in `api/development.env` is required and unique to this app. | Apps sharing a Redis would otherwise serve each other's sessions and permissions. |
+| Designing and publishing forms is **Super Admin only**. | Publishing changes database tables. |
+| **App settings** is **Super Admin only** (a `system`-scope API); generated values (`ENCRYPTION_KEY`, `AUTH_JWT_SECRET`) are never changeable, secrets never shown, every change audited by name. | It changes the whole install, for every company on it. A new key would make every stored login unreadable. |
+| A missing setting **never stops the deploy**: core missing → the setup page; a feature's (mail) → that feature off. | Nobody hand-writes the env file; nothing crash-loops. |
+| Rules that must hold go in **server functions** (`api/functions/`), named in a screen's events; the browser only shapes what people see and send. | The browser is not a security boundary. |
+| Every data address is under **`/api`**. | A page and a data path must never collide. |
+| A screen is a **document**; a button is a **registered function and its parameters**; a page written by hand is **web only**, listed in `ui/pages.json` with the reason. | What is a document can be drawn anywhere — a phone app too. The pre-commit hook and Configure UI → Menu say which pages are not. |
+| Claude builds UI only from screens: UI work goes to the **`ui-builder` agent**, and the **guard** (`.claude/settings.json`) asks you before Claude writes a page by hand, raw controls, a stylesheet or a web-only page. The pre-commit refuses a route nobody listed in `ui/pages.json`. | A rule written down is forgotten in a long task; a check on every write is not. |
+| Every file the app keeps is under **`XEPLR_DATA_DIR`**, a folder per company. | One place to back up, and no company reads another's files. |
+
+The full list, and where each piece lives, is in `CLAUDE.md`.

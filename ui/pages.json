@@ -1,0 +1,98 @@
+{
+  "routes": [
+    "src/App.jsx"
+  ],
+  "documents": [
+    {
+      "path": "/tasks",
+      "menu": "Tasks",
+      "screen": "task_list"
+    },
+    {
+      "path": "/tasks/new",
+      "screen": "task_edit"
+    },
+    {
+      "path": "/tasks/:id",
+      "screen": "task_edit"
+    },
+    {
+      "path": "/notifications",
+      "menu": "Notifications",
+      "screen": "notification_list"
+    },
+    {
+      "path": "/notifications/new",
+      "screen": "notification_edit"
+    },
+    {
+      "path": "/notifications/:id",
+      "screen": "notification_edit"
+    },
+    {
+      "path": "/designs",
+      "menu": "Designs",
+      "screen": "slack_design_board"
+    },
+    {
+      "path": "/calls",
+      "menu": "Calls",
+      "screen": "call_board"
+    },
+    {
+      "path": "/forms/:form",
+      "screen": "every form's list"
+    },
+    {
+      "path": "/journey/:flow",
+      "screen": "a flow's screens"
+    },
+    {
+      "path": "/journey/:flow/:run",
+      "screen": "a flow's screens"
+    },
+    {
+      "path": "/flows",
+      "menu": "Flows",
+      "screen": "the journeys to start — NativeFlows on a phone"
+    }
+  ],
+  "webOnly": [
+    {
+      "path": "/home",
+      "menu": "Home",
+      "reason": "The starter page that proves sign-in and the API work — replace it with your first page."
+    },
+    {
+      "path": "/configure/flows/:flow",
+      "reason": "The flow designer is a tool for building, used on a computer."
+    },
+    {
+      "path": "/settings/connections",
+      "menu": "Connections",
+      "reason": "Saving logins to other systems (key files, passwords) — an admin tool, used on a computer."
+    },
+    {
+      "path": "/settings/app",
+      "menu": "App settings",
+      "reason": "The install's own settings (database login, mail, folders) — a Super Admin tool, used on a computer."
+    },
+    {
+      "path": "/configure",
+      "menu": "Configure UI",
+      "reason": "The form designer and menu settings are tools for building, used on a computer."
+    },
+    {
+      "path": "/configure/forms/:form/design/:part",
+      "reason": "The form designer is a tool for building, used on a computer."
+    },
+    {
+      "path": "/designs/:id",
+      "reason": "The Slack message designer is a tool for building, used on a computer — like the form designer. It is @xeplr/ui-factory's SlackDesignerPage."
+    },
+    {
+      "path": "/designs/new",
+      "reason": "The Slack message designer, for a new design — see /designs/:id."
+    }
+  ]
+}

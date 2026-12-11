@@ -1,0 +1,146 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "notification_edit",
+  "name": "Notification",
+  "units": "fraction",
+  "aspect": 1,
+  "width": 800,
+  "nodes": [
+    {
+      "id": "label",
+      "type": "label",
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.07,
+      "z": 1,
+      "props": {
+        "text": "Notification",
+        "variant": "heading"
+      }
+    },
+    {
+      "id": "name",
+      "type": "text",
+      "x": 0.04,
+      "y": 0.15,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 2,
+      "props": {
+        "label": "Name",
+        "required": true,
+        "placeholder": "Shiprocket shipment updates",
+        "validation": {
+          "maxLength": 120
+        },
+        "name": "name"
+      }
+    },
+    {
+      "id": "enabled",
+      "type": "checkbox",
+      "x": 0.5125,
+      "y": 0.15,
+      "w": 0.4475,
+      "h": 0.05,
+      "z": 3,
+      "props": {
+        "label": "Enabled",
+        "default": true,
+        "name": "enabled"
+      }
+    },
+    {
+      "id": "secret",
+      "type": "text",
+      "x": 0.04,
+      "y": 0.27,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 4,
+      "props": {
+        "label": "Secret",
+        "placeholder": "Optional — senders must send it as X-Notifier-Secret",
+        "validation": {
+          "maxLength": 200
+        },
+        "name": "secret"
+      }
+    },
+    {
+      "id": "hookId",
+      "type": "text",
+      "x": 0.5125,
+      "y": 0.27,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 5,
+      "props": {
+        "label": "Hook id",
+        "hidden": true,
+        "name": "hookId"
+      }
+    },
+    {
+      "id": "address",
+      "type": "details",
+      "x": 0.04,
+      "y": 0.39,
+      "w": 0.92,
+      "h": 0.14,
+      "z": 6,
+      "props": {
+        "title": "Where senders post",
+        "detailsFrom": "notificationAddress",
+        "empty": "Save the notification to get its address."
+      }
+    },
+    {
+      "id": "lines",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.57,
+      "w": 0.92,
+      "h": 0.36,
+      "z": 7,
+      "props": {
+        "title": "Lines — each sends this call to one channel",
+        "source": "notification_lines",
+        "belongsTo": "notificationId",
+        "editScreen": "notification_line_edit",
+        "openIn": "popup",
+        "actions": [
+          "new",
+          "edit",
+          "delete"
+        ],
+        "pageSize": 20,
+        "columns": [
+          {
+            "field": "designId",
+            "label": "Design"
+          },
+          {
+            "field": "channel",
+            "label": "Channel"
+          },
+          {
+            "field": "whenField",
+            "label": "Only when"
+          },
+          {
+            "field": "enabled",
+            "label": "Enabled"
+          }
+        ]
+      }
+    }
+  ],
+  "source": "notifications",
+  "layout": "flow",
+  "events": {
+    "beforeSave": "notificationBeforeSave"
+  }
+}
