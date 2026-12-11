@@ -129,10 +129,10 @@ locally (`ui/vite.config.js`, from `ui/.env`), nginx in production.
 beside the earlier releases, switches the services, health-checks and rolls
 back if it does not come up. `.github/workflows/deploy.yml` runs both: a push
 to `develop` deploys the dev copy, `main` deploys production from the Actions
-tab. It needs `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_SSH_KEY` as GitHub
-secrets. The ports come from the repository variables `API_PORT` / `AUTH_PORT`
-(`API_DEV_PORT` / `AUTH_DEV_PORT` for the dev copy) and are written into the
-server's env file; unset, the file keeps its own, and a first deploy takes
+tab. Each copy is a GitHub environment (`production`, `dev`) holding the same
+names with its own values: the secrets `DEPLOY_HOST`, `DEPLOY_USER`,
+`DEPLOY_SSH_KEY`, and the variables `DEPLOY_ROOT`, `APP_URL`, `API_PORT`,
+`AUTH_PORT`. The ports are written into the server's env file; unset, the file keeps its own, and a first deploy takes
 `19162` / `19161`. The whole list, the server's layout and doing
 it by hand are in **[`deploy/README.md`](deploy/README.md)**.
 `.github/workflows/ci.yml` checks every push: no known vulnerability, the

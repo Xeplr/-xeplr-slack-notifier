@@ -16,7 +16,13 @@ it serves its setup page instead of exiting.
 
 ## What it needs
 
-**GitHub** (Settings → Secrets and variables → Actions):
+**GitHub: two environments, the same names in each.** Settings →
+Environments → `production` (main) and `dev` (develop). Each holds its own
+values — its own server, folder and ports — and a deploy reads only its own,
+so production's never reach dev. A name set on the repository instead
+(Settings → Secrets and variables → Actions) counts for both, and an
+environment's own value wins over it. An environment can also require a
+reviewer before it deploys.
 
 | | name | |
 |---|---|---|
@@ -25,19 +31,17 @@ it serves its setup page instead of exiting.
 | secret | `DEPLOY_SSH_KEY` | its private key, the whole file |
 | secret | `DEPLOY_KNOWN_HOSTS` | optional: `ssh-keyscan <host>`. Without it the host key is trusted on first sight (the run warns) |
 | variable | `DEPLOY_PORT` | optional, default `22` |
-| variable | `DEPLOY_ROOT` | optional, default `/srv/xeplr-slack-notifier` (production) |
-| variable | `DEPLOY_DEV_ROOT` | optional, default `/srv/xeplr-slack-notifier-dev` (develop) |
-| variable | `APP_URL`, `APP_DEV_URL` | optional: the app's address (`https://app.example.com`), so the run summary links straight to the setup page |
-| variable | `API_PORT`, `AUTH_PORT` | optional: the ports production's API and sign-in listen on |
-| variable | `API_DEV_PORT`, `AUTH_DEV_PORT` | optional: the same for the dev copy — production's never reach it |
+| variable | `DEPLOY_ROOT` | optional, default `/srv/xeplr-slack-notifier` (production), `/srv/xeplr-slack-notifier-dev` (dev) |
+| variable | `APP_URL` | optional: the copy's address (`https://app.example.com`), so the run summary links straight to the setup page |
+| variable | `API_PORT`, `AUTH_PORT` | optional: the ports the copy's API and sign-in listen on |
 
 **Ports.** A port variable that is set wins: the deploy writes it into
 `<root>/shared/production.env` (and `AUTH_URL` follows `AUTH_PORT`). One that
 is not set leaves the file's own value alone, so a port changed on the server
 by hand stays. A first deploy with neither takes the generated port —
 `19162` / `19161`, 10 above for the dev copy. A value that is
-not a port, or the API and sign-in on one port, fails the run before it
-builds. Change nginx to match (`deploy/nginx.conf.example`).
+not a port, or the API and sign-in on one port, fails the deploy before
+anything is copied. Change nginx to match (`deploy/nginx.conf.example`).
 
 **The server, once:** Node 20+, npm, curl, unzip, PostgreSQL, Redis and nginx.
 Copy `deploy/nginx.conf.example` to `/etc/nginx/conf.d/xeplr-slack-notifier.conf`, set
@@ -89,8 +93,9 @@ is undone with it.
 
 The dev copy (`--instance xeplr-slack-notifier-dev`, its own root) gets its own settings
 file on its first deploy: database names ending in `_dev`, Redis prefix
-`xeplr-slack-notifier-dev:`, and ports 10 above production's (set `API_DEV_PORT` /
-`AUTH_DEV_PORT`, or change its `shared/production.env`, and its nginx site). `activate.sh` refuses to
+`xeplr-slack-notifier-dev:`, and ports 10 above production's (set `API_PORT` /
+`AUTH_PORT` in the `dev` environment, or change its `shared/production.env`,
+and its nginx site). `activate.sh` refuses to
 start a copy whose database names, Redis prefix or ports another app on the
 server already uses.
 

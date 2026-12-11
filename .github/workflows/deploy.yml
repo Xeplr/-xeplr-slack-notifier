@@ -1,18 +1,25 @@
 # Build a xeplr-slack-notifier bundle (deploy/bundle.sh) and put it on the server
 # (activate.sh inside it: install, switch, health-check, roll back).
 #
-# TWO COPIES, by branch:
+# TWO COPIES, by branch, each a GitHub ENVIRONMENT of its own:
 #
-#   develop  every push, automatically → DEPLOY_DEV_ROOT (default
-#            /srv/xeplr-slack-notifier-dev), services xeplr-slack-notifier-dev-api / -auth
+#   develop  every push, automatically → environment "dev",
+#            services xeplr-slack-notifier-dev-api / -auth
 #   main     the "Deploy" button (Actions tab → Deploy → Run workflow)
-#            → DEPLOY_ROOT (default /srv/xeplr-slack-notifier), services xeplr-slack-notifier-api / -auth
+#            → environment "production", services xeplr-slack-notifier-api / -auth
 #
 # Any other branch only builds: deploying it is refused, so a feature branch
 # never reaches either copy. Production stays a button on purpose — a release
-# is something somebody decides to take.
+# is something somebody decides to take (an environment can also require a
+# reviewer: Settings → Environments → production → Required reviewers).
 #
 # ── what it needs ───────────────────────────────────────────────────────────
+#
+# Settings → Environments: make "production" and "dev" (GitHub makes one the
+# first time a run uses it). Each holds the SAME names, with its own values —
+# its own server, folder and ports. A name set on the repository instead
+# (Settings → Secrets and variables → Actions) counts for both; the
+# environment's own value wins.
 #
 #   secret   DEPLOY_HOST          server hostname or IP, reachable over SSH
 #   secret   DEPLOY_USER          login with passwordless sudo (systemctl)
@@ -21,14 +28,12 @@
 #                                 it the host key is trusted on first sight,
 #                                 which the run warns about.
 #   variable DEPLOY_PORT          optional, default 22
-#   variable DEPLOY_ROOT          optional, default /srv/xeplr-slack-notifier
-#   variable DEPLOY_DEV_ROOT      optional, default /srv/xeplr-slack-notifier-dev
+#   variable DEPLOY_ROOT          optional, default /srv/xeplr-slack-notifier (production),
+#                                 /srv/xeplr-slack-notifier-dev (dev)
 #   variable APP_URL              optional, e.g. https://app.example.com — the
-#   variable APP_DEV_URL          address the run summary links the setup page to
-#   variable API_PORT             optional: the ports production listens on,
+#                                 address the run summary links the setup page to
+#   variable API_PORT             optional: the ports this copy listens on,
 #   variable AUTH_PORT            written into <root>/shared/production.env
-#   variable API_DEV_PORT         optional: the same for the dev copy (develop).
-#   variable AUTH_DEV_PORT        Production's ports never reach dev.
 #
 # PORTS: a port variable that is set wins and is written into the server's
 # shared/production.env on that deploy. One that is not set leaves the env
@@ -74,15 +79,13 @@ jobs:
     outputs:
       name: ${{ steps.bundle.outputs.name }}
       deploy: ${{ steps.target.outputs.deploy }}
-      root: ${{ steps.target.outputs.root }}
       instance: ${{ steps.target.outputs.instance }}
       target: ${{ steps.target.outputs.target }}
-      api_port: ${{ steps.target.outputs.api_port }}
-      auth_port: ${{ steps.target.outputs.auth_port }}
     steps:
       - uses: actions/checkout@v4
 
-      # Which copy this run is for, from the branch.
+      # Which copy this run is for, from the branch. Its settings are the
+      # environment's, read by the deploy job: this job builds, nothing more.
       - name: Target
         id: target
         env:
@@ -90,61 +93,22 @@ jobs:
           EVENT: ${{ github.event_name }}
           IN_DEPLOY: ${{ inputs.deploy }}
           IN_SKIP_TESTS: ${{ inputs.skip_tests }}
-          PROD_ROOT: ${{ vars.DEPLOY_ROOT || '/srv/xeplr-slack-notifier' }}
-          DEV_ROOT: ${{ vars.DEPLOY_DEV_ROOT || '/srv/xeplr-slack-notifier-dev' }}
-          PROD_API_PORT: ${{ vars.API_PORT }}
-          PROD_AUTH_PORT: ${{ vars.AUTH_PORT }}
-          DEV_API_PORT: ${{ vars.API_DEV_PORT }}
-          DEV_AUTH_PORT: ${{ vars.AUTH_DEV_PORT }}
         run: |
           if [ "$REF" = refs/heads/develop ]; then
-            target=dev; root="$DEV_ROOT"; instance=xeplr-slack-notifier-dev
-            api_port="$DEV_API_PORT"; auth_port="$DEV_AUTH_PORT"; api_var=API_DEV_PORT; auth_var=AUTH_DEV_PORT
+            target=dev; instance=xeplr-slack-notifier-dev
             if [ "$EVENT" = push ]; then deploy=true; skip=false; else deploy="$IN_DEPLOY"; skip="$IN_SKIP_TESTS"; fi
           elif [ "$REF" = refs/heads/main ]; then
-            target=production; root="$PROD_ROOT"; instance=xeplr-slack-notifier
-            api_port="$PROD_API_PORT"; auth_port="$PROD_AUTH_PORT"; api_var=API_PORT; auth_var=AUTH_PORT
+            target=production; instance=xeplr-slack-notifier
             deploy="$IN_DEPLOY"; skip="$IN_SKIP_TESTS"
           else
             if [ "$IN_DEPLOY" = true ]; then
               echo "::error::${REF#refs/heads/} does not deploy: main goes to production, develop to dev. Run with deploy unticked to only build."
               exit 1
             fi
-            target=none; root=""; instance=""; deploy=false; skip="$IN_SKIP_TESTS"
-            api_port=""; auth_port=""
+            target=none; instance=""; deploy=false; skip="$IN_SKIP_TESTS"
           fi
-          # A port variable that is set must be a port — refused here, before the build.
-          for pair in "$api_var=$api_port" "$auth_var=$auth_port"; do
-            v="${pair#*=}"
-            [ -z "$v" ] && continue
-            if ! [[ "$v" =~ ^[0-9]+$ ]] || [ "$v" -lt 1 ] || [ "$v" -gt 65535 ]; then
-              echo "::error::${pair%%=*} is \"$v\" — a port is a number from 1 to 65535 (Settings → Secrets and variables → Actions → Variables)."
-              exit 1
-            fi
-          done
-          if [ -n "$api_port" ] && [ "$api_port" = "$auth_port" ]; then
-            echo "::error::$api_var and $auth_var are both $api_port — the API and sign-in need different ports."
-            exit 1
-          fi
-          { echo "target=$target"; echo "root=$root"; echo "instance=$instance"; echo "deploy=$deploy"; echo "skip_tests=$skip"; echo "api_port=$api_port"; echo "auth_port=$auth_port"; } >> "$GITHUB_OUTPUT"
-          echo "::notice::$target — deploy $deploy${root:+ to $root ($instance)}"
-
-      # Checked BEFORE the build, so a missing secret fails in seconds.
-      - name: Preflight
-        if: steps.target.outputs.deploy == 'true'
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-        run: |
-          missing=""
-          [ -n "$DEPLOY_HOST" ]    || missing="$missing DEPLOY_HOST"
-          [ -n "$DEPLOY_USER" ]    || missing="$missing DEPLOY_USER"
-          [ -n "$DEPLOY_SSH_KEY" ] || missing="$missing DEPLOY_SSH_KEY"
-          if [ -n "$missing" ]; then
-            echo "::error::These secrets are not set:$missing (Settings → Secrets and variables → Actions). See the top of .github/workflows/deploy.yml."
-            exit 1
-          fi
+          { echo "target=$target"; echo "instance=$instance"; echo "deploy=$deploy"; echo "skip_tests=$skip"; } >> "$GITHUB_OUTPUT"
+          echo "::notice::$target — deploy $deploy${instance:+ ($instance)}"
 
       - uses: actions/setup-node@v4
         with:
@@ -174,10 +138,51 @@ jobs:
     needs: bundle
     if: needs.bundle.outputs.deploy == 'true'
     runs-on: ubuntu-latest
+    # Every secret and variable below is this environment's: production's
+    # never reach dev, and the other way round.
+    environment: ${{ needs.bundle.outputs.target }}
     concurrency:
       group: deploy-${{ needs.bundle.outputs.target }}
       cancel-in-progress: false
     steps:
+      # This environment's settings, checked before anything is copied.
+      - name: Settings
+        id: settings
+        env:
+          TARGET: ${{ needs.bundle.outputs.target }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_ROOT: ${{ vars.DEPLOY_ROOT }}
+          API_PORT: ${{ vars.API_PORT }}
+          AUTH_PORT: ${{ vars.AUTH_PORT }}
+        run: |
+          where="Settings → Environments → $TARGET (or the repository's Secrets and variables → Actions)"
+          missing=""
+          [ -n "$DEPLOY_HOST" ]    || missing="$missing DEPLOY_HOST"
+          [ -n "$DEPLOY_USER" ]    || missing="$missing DEPLOY_USER"
+          [ -n "$DEPLOY_SSH_KEY" ] || missing="$missing DEPLOY_SSH_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::These secrets are not set for $TARGET:$missing ($where). See the top of .github/workflows/deploy.yml."
+            exit 1
+          fi
+          for pair in "API_PORT=$API_PORT" "AUTH_PORT=$AUTH_PORT"; do
+            v="${pair#*=}"
+            [ -z "$v" ] && continue
+            if ! [[ "$v" =~ ^[0-9]+$ ]] || [ "$v" -lt 1 ] || [ "$v" -gt 65535 ]; then
+              echo "::error::${pair%%=*} is \"$v\" for $TARGET — a port is a number from 1 to 65535 ($where)."
+              exit 1
+            fi
+          done
+          if [ -n "$API_PORT" ] && [ "$API_PORT" = "$AUTH_PORT" ]; then
+            echo "::error::API_PORT and AUTH_PORT are both $API_PORT for $TARGET — the API and sign-in need different ports."
+            exit 1
+          fi
+          if [ -z "$DEPLOY_ROOT" ]; then
+            if [ "$TARGET" = dev ]; then DEPLOY_ROOT=/srv/xeplr-slack-notifier-dev; else DEPLOY_ROOT=/srv/xeplr-slack-notifier; fi
+          fi
+          echo "root=$DEPLOY_ROOT" >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v4
         with:
           name: xeplr-slack-notifier-bundle
@@ -207,14 +212,14 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
-          DEPLOY_ROOT: ${{ needs.bundle.outputs.root }}
+          DEPLOY_ROOT: ${{ steps.settings.outputs.root }}
           INSTANCE: ${{ needs.bundle.outputs.instance }}
           NAME: ${{ needs.bundle.outputs.name }}
-          APP_URL: ${{ needs.bundle.outputs.target == 'dev' && vars.APP_DEV_URL || vars.APP_URL }}
-          API_PORT: ${{ needs.bundle.outputs.api_port }}
-          AUTH_PORT: ${{ needs.bundle.outputs.auth_port }}
+          APP_URL: ${{ vars.APP_URL }}
+          API_PORT: ${{ vars.API_PORT }}
+          AUTH_PORT: ${{ vars.AUTH_PORT }}
         run: |
-          # Only the ports this copy's variables give; none → the env file keeps its own.
+          # Only the ports this environment gives; none → the env file keeps its own.
           PORTS="${API_PORT:+ --api-port '$API_PORT'}${AUTH_PORT:+ --auth-port '$AUTH_PORT'}"
           SSH="ssh -i $HOME/.ssh/deploy_key -p $DEPLOY_PORT -o BatchMode=yes $DEPLOY_USER@$DEPLOY_HOST"
           $SSH "sudo -n mkdir -p '$DEPLOY_ROOT/releases' && sudo -n chown \$(id -un) '$DEPLOY_ROOT' '$DEPLOY_ROOT/releases' && { command -v unzip >/dev/null || sudo -n apt-get install -y -qq unzip; }"
@@ -245,7 +250,7 @@ jobs:
         env:
           NAME: ${{ needs.bundle.outputs.name }}
           TARGET: ${{ needs.bundle.outputs.target }}
-          DEPLOY_ROOT: ${{ needs.bundle.outputs.root }}
+          DEPLOY_ROOT: ${{ steps.settings.outputs.root }}
         run: |
           {
             echo "### xeplr-slack-notifier deploy — $TARGET"

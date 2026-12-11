@@ -10,8 +10,8 @@
 #   <root>/releases/<bundle>/activate.sh --api-port 19400 --auth-port 19401
 #                                                          the ports, written into the settings
 #
-# THE PORTS. --api-port / --auth-port (the workflow passes its API_PORT /
-# AUTH_PORT variables, API_DEV_PORT / AUTH_DEV_PORT for the dev copy) are
+# THE PORTS. --api-port / --auth-port (the workflow passes the API_PORT /
+# AUTH_PORT of the copy's GitHub environment, production or dev) are
 # written into shared/production.env. Not given: the settings keep the ports
 # they have; none there: the default — the ports this app was generated with
 # (api/production.env.example), +10 for a second copy.
