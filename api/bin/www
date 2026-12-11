@@ -79,11 +79,6 @@ async function start() {
   // lists it: this app posts with it, so it comes first (lib/notifier.js).
   require('@xeplr/connections').configure({ types: ['slack', 'database', 'api', 's3', 'shopify', 'google_sheets'] });
 
-  // SLACK MESSAGE DESIGNS (@xeplr/slack): the slack_designs table, in this
-  // app's database. Before the screens: a line's Design dropdown and the
-  // designs board read it.
-  await require('@xeplr/slack').init({ knex: knex });
-
   // The screens and their models. A malformed model stops startup here,
   // rather than silently never running. What people attach through a form's
   // file field goes in the tenant's own folder under XEPLR_DATA_DIR

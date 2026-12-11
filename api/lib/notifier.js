@@ -10,12 +10,12 @@
 //                      the lines — it checks each line's only-when, fills the
 //                      design, posts, and says what each line did
 //   the calls        are that workflow's runs (functions/slack.js: runsList)
-//   the designs      @xeplr/slack (store + the designer's routes)
+//   the designs      @xeplr/factory's factory_designs (store + the designer's routes)
 //
 // Notifications and their lines are forms (screens/), in this app's database.
 
 var engine = require('@xeplr/workflow-engine');
-var slack = require('@xeplr/slack');
+var factory = require('@xeplr/factory');
 
 var KEY = 'slack-notifier';
 // The business's zone, for every time a person reads here.
@@ -43,7 +43,7 @@ async function hasTable(knex, name) {
 
 /** One notification line, as slack-send's `lines` takes it. */
 async function lineOf(line) {
-  var design = await slack.designs.get(line.designId).catch(function() { return null; });
+  var design = await factory.designs().get('slack', line.designId).catch(function() { return null; });
   return {
     label: line.channel || null,
     message: design ? design.document : null,

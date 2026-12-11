@@ -3,7 +3,7 @@
 // sender, and a local server answering as Slack's Web API and
 // hooks.slack.com do (never the real Slack).
 //
-//   a design saved (@xeplr/slack) → a Slack bot and a webhook saved
+//   a design saved (@xeplr/factory's designs) → a Slack bot and a webhook saved
 //   (Settings → Connections) → a notification and its lines saved through the
 //   forms (their beforeSave functions run) → a sender POSTs to the
 //   notification's address (@xeplr/workflow-api) → the notifier's one
@@ -91,7 +91,7 @@ var DESIGN = {
   ]
 };
 
-var factory, slack, connections, design, notification, lineAll, lineDelivered;
+var factory, connections, design, notification, lineAll, lineDelivered;
 
 before(async function() {
   var db = require('@xeplr/db');
@@ -111,8 +111,6 @@ before(async function() {
   });
   knex = await require('../db/setup');
   connections.configure({ types: ['slack'] });
-  slack = require('@xeplr/slack');
-  await slack.init({ knex: knex });
   require('../functions');
   var screens = require('../screens');
   await factory.init({ knex: knex, models: screens.models });
@@ -161,7 +159,7 @@ test('the one workflow is kept: made and published at start, nothing changed at 
 
 test('a notification gets an address nobody can guess, and keeps it', async function(t) {
   if (skip) return t.skip(skip);
-  design = await slack.designs.save(null, DESIGN, ADMIN);
+  design = await factory.designs().save('slack', null, DESIGN, ADMIN);
   var records = factory.stores().records;
   notification = await records.save('notification_edit', { values: { name: '  Shiprocket   updates ', enabled: true, secret: '', hookId: 'chosen-by-the-browser' } }, ADMIN, ACCESS);
   assert.equal(notification.name, 'Shiprocket updates');
@@ -299,7 +297,7 @@ test('a design a line sends with cannot be deleted; an unused one can', async fu
   await assert.rejects(fns.press('slack_design_board', 'removeDesign', { id: design.id }, ADMIN, ACCESS), function(e) {
     return e.status === 422 && /^In use by Shiprocket updates → #shipments, Shiprocket updates → #ops-alerts\./.test(e.message);
   });
-  var spare = await slack.designs.save(null, Object.assign({}, DESIGN, { name: 'Spare' }), ADMIN);
+  var spare = await factory.designs().save('slack', null, Object.assign({}, DESIGN, { name: 'Spare' }), ADMIN);
   await fns.press('slack_design_board', 'removeDesign', { id: spare.id }, ADMIN, ACCESS);
   var listed = await fns.rows('slack_design_board', null, {}, ADMIN, ACCESS);
   assert.deepEqual(listed.rows.map(function(r) { return r.name; }), ['Shipment update']);

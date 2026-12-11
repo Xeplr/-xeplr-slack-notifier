@@ -33,8 +33,7 @@
     "@xeplr/workflow-api": "^3.2.0",
     "@xeplr/workflow-engine": "^5.1.0",
     "@xeplr/jobs": "^3.1.0",
-    "@xeplr/setup": "^0.2.0",
-    "@xeplr/slack": "^1.0.0"
+    "@xeplr/setup": "^0.2.0"
   },
   "devDependencies": {
     "dotenv-cli": "^8.0.0",

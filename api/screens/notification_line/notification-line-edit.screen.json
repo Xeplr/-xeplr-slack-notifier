@@ -58,7 +58,7 @@
         "placeholder": "Select…",
         "data": {
           "source": "table",
-          "table": "slack_designs"
+          "table": "factory_designs"
         },
         "required": true,
         "name": "designId"

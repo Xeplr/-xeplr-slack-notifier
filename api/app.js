@@ -3,7 +3,6 @@ var factory = require('@xeplr/factory');
 var routes = require('./routes');
 var access = require('./routes/access');
 var appSettings = require('./routes/appSettings');
-var slack = require('@xeplr/slack');
 var notifier = require('./lib/notifier');
 
 // Every screen route first checks the caller may use the request's
@@ -52,25 +51,6 @@ function buildApp(extraRoutes, opts) {
     routes: Object.assign({}, extraRoutes || {}, {
       '/': routes,
 
-      // THE SLACK DESIGNER'S ROUTES (@xeplr/slack): a design, the calls
-      // senders made as samples (lib/notifier recentCalls), channels, Send a
-      // test (through slack-send). Each checks its apis row
-      // (@xeplr/slack/migrations-auth, in XEPLR_AUTH_MIGRATIONS); the menus
-      // are this app's (migrations-auth/0007_slack.sql).
-      '/api/slack': {
-        router: [memberGate, slack.router({
-          requireApi: require('@xeplr/base-apis').requireApi,
-          samples: function() { return notifier.recentCalls(20); }
-        })],
-        catalog: Object.assign({}, slack.catalog, {
-          menus: [
-            { name: 'Notifications', group: 'slack:view' },
-            { name: 'Designs', group: 'slack:view' },
-            { name: 'Calls', group: 'slack:view' }
-          ]
-        })
-      },
-
       // THE APP'S OWN SETTINGS (settings menu → App settings, Super Admin
       // only): the env file seen and changed after setup; the app restarts
       // into the change (routes/appSettings.js, migrations-auth/0006).
@@ -89,6 +69,9 @@ function buildApp(extraRoutes, opts) {
       // THE SCREENS — every form, one set of routes:
       //   /api/factory/screens/...   designs: load, save draft, publish
       //   /api/factory/records/...   a screen's records: list, one, save, delete
+      //   /api/factory/slack/...     the Slack designer's: a design, the calls
+      //                              senders made as samples (samples below),
+      //                              channels, Send a test (through slack-send)
       //
       // access: true — each route answers only a caller whose permissions name
       // it ("Save factory record", "Publish factory screen", ...). Granted to
@@ -96,6 +79,7 @@ function buildApp(extraRoutes, opts) {
       // Viewer (read) by node_modules/@xeplr/factory/migrations-auth.
       '/api': factory.router({
         access: true,
+        samples: function() { return notifier.recentCalls(20); },
         auth: {
           view: memberGate,
           write: memberGate,

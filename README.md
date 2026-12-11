@@ -22,7 +22,7 @@ The app is mostly configuration. Each part is an open-source xeplr library:
 | the address, and the run each call starts (the notifier's one workflow, kept by the app at start) | `@xeplr/workflow-engine`, `@xeplr/workflow-api` |
 | posting: the design filled with the call, each line's *only when*, a bot or a webhook | `@xeplr/actions` `slack-send` |
 | the designer | `@xeplr/ui-factory` |
-| where designs are kept and the designer's routes | `@xeplr/slack` |
+| where designs are kept and the designer's routes | `@xeplr/factory` (`factory_designs`, `/api/factory/slack/…`) |
 | the Slack connections and their channels | `@xeplr/connections` |
 
 The app itself holds the forms (`api/screens/`), the menus, and
@@ -72,7 +72,7 @@ is on **Calls**, with Slack's reason in plain words.
 | table | made by | holds |
 |---|---|---|
 | `notifications`, `notification_lines` | publishing their forms (`api/screens/`) | one row per notification and per line, a column per field |
-| `slack_designs` | `@xeplr/slack` (at start) | a design: its name, and the design document (the designer's, kind `xeplr-slack`) |
+| `factory_designs` | `@xeplr/factory`'s migrations (at start) | a design: its kind (`slack`), its name, and the design document (the designer's, kind `xeplr-slack`) |
 | `workflow_runs`, `workflow_step_runs` | `@xeplr/workflow-engine`, in `DB_WORKFLOW` | every call: the payload as it came, the lines it was sent with, what each did, the status |
 | `connection_info` | `@xeplr/connections` | the Slack bots' tokens and webhook addresses, encrypted with `ENCRYPTION_KEY` |
 

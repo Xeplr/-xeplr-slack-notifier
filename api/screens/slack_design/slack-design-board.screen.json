@@ -6,7 +6,7 @@
   "units": "fraction",
   "aspect": 1,
   "width": 1000,
-  "source": "slack_designs",
+  "source": "factory_designs",
   "nodes": [
     {
       "id": "list",

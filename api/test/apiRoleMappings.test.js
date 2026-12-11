@@ -1,7 +1,7 @@
 // EVERY ROUTE THIS APP SERVES HAS ITS ACCESS ROWS — and they are the
-// libraries': the Slack designer's routes are @xeplr/slack's, the address
-// senders post to is @xeplr/workflow-api's, the saved connections are
-// @xeplr/connections', the screens @xeplr/factory's. Each library tests its
+// libraries': the screens and the Slack designer's routes are
+// @xeplr/factory's, the address senders post to is @xeplr/workflow-api's,
+// the saved connections are @xeplr/connections'. Each library tests its
 // own rows and role grants; what this app must do is LIST each library's
 // permission files for the sign-in service (XEPLR_AUTH_MIGRATIONS), and keep
 // its own menu rows. This fails when a mounted library is left out — the
@@ -20,7 +20,7 @@ var listed = derived[1].split(',');
 var example = fs.readFileSync(path.join(__dirname, '..', 'production.env.example'), 'utf8');
 
 test('the permission files of every library this app mounts are listed, and exist', function() {
-  ['@xeplr/factory', '@xeplr/workflow-api', '@xeplr/connections', '@xeplr/slack'].forEach(function(lib) {
+  ['@xeplr/factory', '@xeplr/workflow-api', '@xeplr/connections'].forEach(function(lib) {
     var dir = './node_modules/' + lib + '/migrations-auth';
     assert.ok(listed.indexOf(dir) !== -1, lib + ' is not in XEPLR_AUTH_MIGRATIONS');
     assert.ok(fs.existsSync(path.join(__dirname, '..', dir)), dir + ' does not exist');
@@ -29,11 +29,13 @@ test('the permission files of every library this app mounts are listed, and exis
   assert.ok(example.indexOf('XEPLR_AUTH_MIGRATIONS=' + listed.join(',')) !== -1, 'production.env.example says the same');
 });
 
-test('the Slack designer\'s routes have their rows in @xeplr/slack\'s files', function() {
-  var catalog = require('@xeplr/slack').catalog;
-  var dir = path.join(__dirname, '..', 'node_modules/@xeplr/slack/migrations-auth');
+test('the Slack designer\'s routes have their rows in @xeplr/factory\'s files', function() {
+  var catalog = require('@xeplr/factory').catalog;
+  var dir = path.join(__dirname, '..', 'node_modules/@xeplr/factory/migrations-auth');
   var sql = fs.readdirSync(dir).map(function(f) { return fs.readFileSync(path.join(dir, f), 'utf8'); }).join('\n');
-  catalog.routes.forEach(function(r) {
+  var designer = catalog.routes.filter(function(r) { return r.path.indexOf('/factory/slack/') === 0; });
+  assert.ok(designer.length >= 7, 'the factory in node_modules serves the Slack designer (3.5 or later)');
+  designer.forEach(function(r) {
     assert.ok(sql.indexOf("('" + r.label + "', '" + r.group + "')") !== -1, r.method + ' ' + r.path + ': no row "' + r.label + '" in ' + r.group);
   });
 });

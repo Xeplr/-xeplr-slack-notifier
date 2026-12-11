@@ -7,13 +7,13 @@
 //   notification_line_edit    notificationLineBeforeSave     beforeSave     here: the channel typed → @xeplr/connections slackChannels.pick
 //                             slackChannels                  suggest        @xeplr/connections (fills slackChannelId, slackConnectionId)
 //                             payloadPaths                   suggest        here: values senders posted
-//   slack_design_board        designList / removeDesign      listRows/button @xeplr/slack designFunctions
+//   slack_design_board        designList / removeDesign      listRows/button @xeplr/factory designFunctions
 //   call_board                callList / resendCall          listRows/button @xeplr/workflow-api runsList (the workflow's runs)
 
 var { register } = require('@xeplr/actions');
 var { slackChannels } = require('@xeplr/connections');
 var { runsList } = require('@xeplr/workflow-api');
-var slack = require('@xeplr/slack');
+var factory = require('@xeplr/factory');
 var notifier = require('../lib/notifier');
 
 var NO_VALUE_OPS = ['isEmpty', 'notEmpty'];
@@ -58,7 +58,7 @@ register({
   event: 'suggest',
   description: 'Values senders posted — from recent calls and the designs\' samples — for a line\'s "only when".',
   execute: async function(ctx) {
-    var m = await slack.model();
+    var m = await import('@xeplr/ui-factory/model');
     var want = String(ctx.query.q || '').toLowerCase();
     var seen = new Map();
     function take(payload) {
@@ -68,8 +68,9 @@ register({
       });
     }
     (await notifier.recentCalls(20)).forEach(function(c) { take(c.payload); });
-    var designs = await slack.designs.list();
-    for (var i = 0; i < designs.length; i++) take(((await slack.designs.get(designs[i].id)).document || {}).sample);
+    var designs = factory.designs();
+    var all = await designs.list('slack');
+    for (var i = 0; i < all.length; i++) take(((await designs.get('slack', all[i].id)).document || {}).sample);
     var out = [];
     seen.forEach(function(value, path) {
       if (want && path.toLowerCase().indexOf(want) === -1) return;
@@ -117,7 +118,7 @@ register({
 
 // ── slack_design_board ───────────────────────────────────────────────────
 
-slack.designFunctions({ list: 'designList', remove: 'removeDesign', usedBy: notifier.usedBy, when: notifier.when }).forEach(register);
+factory.designFunctions({ kind: 'slack', list: 'designList', remove: 'removeDesign', usedBy: notifier.usedBy, when: notifier.when }).forEach(register);
 
 // ── call_board ───────────────────────────────────────────────────────────
 

@@ -3,7 +3,7 @@
   "columns": 2,
   "fields": [
     { "label": "Notification", "type": "dropdown", "table": "notifications", "required": true },
-    { "label": "Design", "type": "dropdown", "table": "slack_designs", "required": true },
+    { "label": "Design", "type": "dropdown", "table": "factory_designs", "required": true },
     { "label": "Channel", "type": "autocomplete", "suggestFrom": "slackChannels", "minChars": 1, "required": true,
       "placeholder": "Type a channel's name" },
     { "label": "Channel id", "name": "slackChannelId", "hidden": true },
