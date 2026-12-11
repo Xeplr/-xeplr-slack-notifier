@@ -21,7 +21,7 @@
     "@xeplr/auth": "^1.5.3",
     "@xeplr/base-apis": "^3.3.0",
     "@xeplr/db": "^1.1.0",
-    "@xeplr/factory": "^3.4.0",
+    "@xeplr/factory": "^3.5.0",
     "@xeplr/connections": "^0.3.0",
     "@xeplr/ui-factory": "^1.28.0",
     "@xeplr/utils": "^2.3.0",
