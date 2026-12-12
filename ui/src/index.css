@@ -33,6 +33,10 @@ body { margin: 0; }
   color: var(--xeplr-text-primary);
 }
 
+/* Links in a page take the theme's accent (a browser's own blue is
+   unreadable on the dark themes and clashes with the light ones). */
+.main a:not(.app-btn) { color: var(--xeplr-accent); }
+
 .main {
   flex: 1;
   padding: 24px 28px;
@@ -96,7 +100,7 @@ body { margin: 0; }
 }
 .app-field input:focus,
 .app-field textarea:focus,
-.app-field select:focus { outline: 2px solid #6366f1; outline-offset: -1px; }
+.app-field select:focus { outline: 2px solid var(--xeplr-border-focus, #6366f1); outline-offset: -1px; }
 
 .app-field-row { display: flex; gap: 14px; }
 .app-field-row .app-field { flex: 1; }
@@ -107,8 +111,8 @@ body { margin: 0; }
   padding: 9px 16px;
   border-radius: 6px;
   border: 1px solid transparent;
-  background: #6366f1;
-  color: #fff;
+  background: var(--xeplr-accent, #6366f1);
+  color: var(--xeplr-accent-text, #fff);
   font: inherit;
   font-size: 14px;
   cursor: pointer;
