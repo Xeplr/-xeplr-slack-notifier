@@ -35,6 +35,11 @@ module.exports = {
     require('./notification/notification-list.screen.json'),
     require('./notification_line/notification-line-edit.screen.json'),
     require('./notification_line/notification-line-list.screen.json'),
+    // A notification's emails and API calls: lines of their own kinds.
+    require('./notification_email/notification-email-edit.screen.json'),
+    require('./notification_email/notification-email-list.screen.json'),
+    require('./notification_api_call/notification-api-call-edit.screen.json'),
+    require('./notification_api_call/notification-api-call-list.screen.json'),
     require('./slack_design/slack-design-board.screen.json'),
     require('./call/call-board.screen.json'),
     // Home: the three things a notification needs, as tiles (ui/src/pages/Home.jsx
@@ -46,6 +51,8 @@ module.exports = {
   models: [
     require('./task/task.model'),
     require('./notification/notification.model'),
-    require('./notification_line/notification-line.model')
+    require('./notification_line/notification-line.model'),
+    require('./notification_email/notification-email.model'),
+    require('./notification_api_call/notification-api-call.model')
   ]
 };

@@ -1,0 +1,157 @@
+{
+  "entity": "notification api call",
+  "columns": 2,
+  "fields": [
+    {
+      "label": "Notification",
+      "type": "dropdown",
+      "table": "notifications",
+      "required": true
+    },
+    {
+      "label": "API connection",
+      "name": "connection",
+      "type": "autocomplete",
+      "suggestFrom": "apiConnections",
+      "minChars": 1,
+      "required": true,
+      "placeholder": "Type a saved API connection's name"
+    },
+    {
+      "label": "Connection id",
+      "name": "apiConnectionId",
+      "hidden": true
+    },
+    {
+      "label": "Method",
+      "name": "method",
+      "type": "dropdown",
+      "required": true,
+      "default": "POST",
+      "options": [
+        {
+          "id": "POST",
+          "name": "POST \u2014 add"
+        },
+        {
+          "id": "PUT",
+          "name": "PUT \u2014 replace"
+        },
+        {
+          "id": "PATCH",
+          "name": "PATCH \u2014 change part"
+        }
+      ]
+    },
+    {
+      "label": "Path",
+      "name": "path",
+      "placeholder": "e.g. /orders/{{order_id}}/events",
+      "validation": {
+        "maxLength": 500
+      }
+    },
+    {
+      "label": "What to send",
+      "name": "sendWhat",
+      "type": "dropdown",
+      "required": true,
+      "default": "received",
+      "options": [
+        {
+          "id": "received",
+          "name": "The call, as it came"
+        },
+        {
+          "id": "message",
+          "name": "The design's words"
+        },
+        {
+          "id": "both",
+          "name": "Both: words and the call"
+        }
+      ]
+    },
+    {
+      "label": "Design",
+      "type": "dropdown",
+      "table": "factory_designs"
+    },
+    {
+      "label": "Enabled",
+      "type": "checkbox",
+      "default": true
+    },
+    {
+      "type": "label",
+      "text": "Only when \u2014 leave blank to send every call",
+      "variant": "subheading"
+    },
+    {
+      "label": "Value at",
+      "name": "whenField",
+      "type": "autocomplete",
+      "suggestFrom": "payloadPaths",
+      "minChars": 1,
+      "placeholder": "e.g. current_status"
+    },
+    {
+      "label": "Test",
+      "name": "whenOp",
+      "type": "dropdown",
+      "options": [
+        {
+          "id": "eq",
+          "name": "is"
+        },
+        {
+          "id": "neq",
+          "name": "is not"
+        },
+        {
+          "id": "contains",
+          "name": "contains"
+        },
+        {
+          "id": "notContains",
+          "name": "does not contain"
+        },
+        {
+          "id": "startsWith",
+          "name": "starts with"
+        },
+        {
+          "id": "gt",
+          "name": "is more than"
+        },
+        {
+          "id": "lt",
+          "name": "is less than"
+        },
+        {
+          "id": "notEmpty",
+          "name": "is not blank"
+        },
+        {
+          "id": "isEmpty",
+          "name": "is blank"
+        }
+      ]
+    },
+    {
+      "label": "Value",
+      "name": "whenValue",
+      "validation": {
+        "maxLength": 500
+      }
+    }
+  ],
+  "listColumns": [
+    "connection",
+    "method",
+    "path",
+    "sendWhat",
+    "whenField",
+    "enabled"
+  ]
+}

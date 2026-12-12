@@ -31,6 +31,8 @@ process.env.AUTH_ACTIVATION_URL = 'http://notifier.example:19160/activate';
 
 var knex, slackServer, slackBase, appServer, appBase, skip = null;
 var posts = [];
+var handed = []; // what the other system's API was sent (/ext/…)
+var mails = []; // what the local SMTP server took
 var slackSays = null; // when set: what chat.postMessage answers
 var ADMIN = { id: 'test-admin', roles: ['Super Admin'] };
 var ACCESS = { roles: ['Super Admin'], apis: [] };
@@ -40,6 +42,13 @@ function fakeSlack(req, res) {
   req.on('data', function(c) { body += c; });
   req.on('end', function() {
     var json = body ? JSON.parse(body) : {};
+    if (req.url.indexOf('/ext/') === 0) {
+      handed.push({ method: req.method, path: req.url, auth: req.headers.authorization || null, body: json });
+      res.setHeader('content-type', 'application/json');
+      if (req.headers.authorization !== 'Bearer ext-token') { res.statusCode = 401; return res.end('{"error":"who are you"}'); }
+      res.statusCode = 201;
+      return res.end('{"ok":true}');
+    }
     if (req.url.indexOf('/services/') === 0) {
       posts.push(Object.assign({ webhook: req.url }, json));
       res.setHeader('content-type', 'text/plain');
@@ -62,6 +71,30 @@ function fakeSlack(req, res) {
     res.end(JSON.stringify({ ok: false, error: 'unknown_method' }));
   });
 }
+
+// A real SMTP server on this machine: the email lines' mail lands here.
+function smtpServer() {
+  return new Promise(function(resolve) {
+    var srv = require('node:net').createServer(function(socket) {
+      var inData = false, buf = '';
+      socket.write('220 test ESMTP\r\n');
+      socket.on('data', function(chunk) {
+        buf += String(chunk);
+        var i;
+        while ((i = buf.indexOf('\r\n')) !== -1) {
+          var line = buf.slice(0, i); buf = buf.slice(i + 2);
+          if (inData) { if (line === '.') { inData = false; socket.write('250 queued\r\n'); } else mails[mails.length - 1] += line + '\n'; continue; }
+          if (/^(EHLO|HELO)/i.test(line)) socket.write('250-test\r\n250 OK\r\n');
+          else if (/^DATA/i.test(line)) { inData = true; mails.push(''); socket.write('354 go on\r\n'); }
+          else if (/^QUIT/i.test(line)) { socket.write('221 bye\r\n'); socket.end(); }
+          else socket.write('250 OK\r\n');
+        }
+      });
+    });
+    srv.listen(0, '127.0.0.1', function() { resolve(srv); });
+  });
+}
+var smtp = null;
 
 function post(pathname, body, headers) {
   return fetch(appBase + pathname, { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, headers || {}), body: typeof body === 'string' ? body : JSON.stringify(body) })
@@ -112,7 +145,9 @@ before(async function() {
     extDir: [connections.migrationsDir, path.join(__dirname, '..', 'migrations')], connectionName: 'api'
   });
   knex = await require('../db/setup');
-  connections.configure({ types: ['slack'] });
+  connections.configure({ types: ['slack', 'api'] });
+  smtp = await smtpServer();
+  require('@xeplr/utils/lib/email').configureEmail({ provider: 'smtp', smtp: { host: '127.0.0.1', port: smtp.address().port, secure: false, ignoreTLS: true, from: 'notifier@example.com' } });
   require('../functions');
   var screens = require('../screens');
   await factory.init({ knex: knex, models: screens.models });
@@ -140,6 +175,7 @@ before(async function() {
 after(async function() {
   if (slackServer) { slackServer.closeAllConnections(); slackServer.close(); }
   if (appServer) { appServer.closeAllConnections(); appServer.close(); }
+  if (smtp) smtp.close();
   if (skip) return;
   try { require('@xeplr/jobs').stopScheduler(); } catch (e) { /* not started */ }
   var conn = (await require('@xeplr/db').resolveConfig('api', process.env.XEPLR_SLACK_NOTIFIER_CONNECTION)).connection;
@@ -368,4 +404,66 @@ test('a design a line sends with cannot be deleted; an unused one can', async fu
   var listed = await fns.rows('slack_design_board', 'list', {}, ADMIN, ACCESS);
   assert.deepEqual(listed.rows.map(function(r) { return r.name; }), ['Shipment update']);
   assert.equal(listed.rows[0].usedByText, 'Shiprocket updates → #shipments, Shiprocket updates → #ops-alerts');
+});
+
+test('one call, several actions: Slack, an email and another system\'s API, each only when it holds', async function(t) {
+  if (skip) return t.skip(skip);
+  var records = factory.stores().records;
+  var fns = factory.stores().functions;
+  var words = await factory.designs().save('text', null, { kind: 'xeplr-text', version: 1, name: 'Customer note', text: 'Order {{order_id}} is {{current_status}}.' }, ADMIN);
+  var when = { whenField: 'current_status', whenOp: 'eq', whenValue: 'OUT FOR DELIVERY' };
+
+  // An email line: addresses or {{values}}, each once; a text design only.
+  var email = { notificationId: notification.id, designId: words.id, sendTo: '{{customer.email}}, ops@acme.com; ops@acme.com', subject: 'Order {{order_id}}', enabled: true };
+  await assert.rejects(records.save('notification_email_edit', { values: Object.assign({}, email, { sendTo: 'ops@, {{customer.email}}' }) }, ADMIN, ACCESS), /Not an email address: ops@/);
+  await assert.rejects(records.save('notification_email_edit', { values: Object.assign({}, email, { subject: '  ' }) }, ADMIN, ACCESS), /Give it a subject/);
+  await assert.rejects(records.save('notification_email_edit', { values: Object.assign({}, email, { designId: design.id }) }, ADMIN, ACCESS), /Choose a text design/);
+  var emailLine = await records.save('notification_email_edit', { values: Object.assign({}, email, when) }, ADMIN, ACCESS);
+  assert.equal(emailLine.sendTo, '{{customer.email}}, ops@acme.com');
+  var offered = await fns.suggest('notification_email_edit', 'sendTo', 'ops@acme.com, ', ADMIN, ACCESS);
+  assert.ok(offered.some(function(o) { return o.value === 'ops@acme.com, ops@acme.com' && o.sub === 'Used in another email'; }), JSON.stringify(offered));
+
+  // An API call line: a saved API connection picked by its name.
+  var call = { notificationId: notification.id, connection: 'Orders API', method: 'POST', path: 'orders/{{order_id}}/events', sendWhat: 'received', enabled: true };
+  await assert.rejects(records.save('notification_api_call_edit', { values: call }, ADMIN, ACCESS), /Save an API connection first/);
+  await connections.add({ label: 'Orders API', connectionType: 'api', values: { baseUrl: slackBase + '/ext', 'auth.type': 'bearer', 'auth.token': 'ext-token' } }, ADMIN.id);
+  var apis = await fns.suggest('notification_api_call_edit', 'connection', 'orders', ADMIN, ACCESS);
+  assert.deepEqual(apis.map(function(a) { return a.value; }), ['Orders API']);
+  assert.ok(apis[0].fill.apiConnectionId);
+  assert.ok(!JSON.stringify(apis).includes('ext-token'), 'no login in a suggestion');
+  await assert.rejects(records.save('notification_api_call_edit', { values: Object.assign({}, call, { connection: 'Nobody' }) }, ADMIN, ACCESS), /No saved API connection is called "Nobody"/);
+  await assert.rejects(records.save('notification_api_call_edit', { values: Object.assign({}, call, { sendWhat: 'message' }) }, ADMIN, ACCESS), /Choose the design whose words are sent/);
+  await assert.rejects(records.save('notification_api_call_edit', { values: Object.assign({}, call, { path: 'https://elsewhere.example/x' }) }, ADMIN, ACCESS), /Only the part after/);
+  var callLine = await records.save('notification_api_call_edit', { values: Object.assign({}, call, when) }, ADMIN, ACCESS);
+  assert.equal(callLine.apiConnectionId, apis[0].fill.apiConnectionId);
+  assert.equal(callLine.path, '/orders/{{order_id}}/events');
+
+  posts.length = 0; handed.length = 0; mails.length = 0;
+  var r = await hook({ order_id: 'GA3000', current_status: 'OUT FOR DELIVERY', courier_name: 'Delhivery', customer: { email: 'asha@example.com' } });
+  assert.equal(r.status, 202, JSON.stringify(r.body));
+  var run = await finished(r.body.dataArray[0].runId);
+  assert.equal(run.status, 'success', JSON.stringify(run.error));
+
+  assert.deepEqual(posts.map(function(p) { return p.channel; }), ['C1'], 'the Slack line with no "only when"');
+  assert.equal(mails.length, 1);
+  assert.match(mails[0], /^To: asha@example\.com, ops@acme\.com$/m);
+  assert.match(mails[0], /^Subject: Order GA3000$/m);
+  assert.match(mails[0], /Order GA3000 is OUT FOR DELIVERY\./);
+  assert.equal(handed.length, 1);
+  assert.deepEqual([handed[0].method, handed[0].path, handed[0].auth], ['POST', '/ext/orders/GA3000/events', 'Bearer ext-token']);
+  assert.equal(handed[0].body.customer.email, 'asha@example.com', 'the call, as it came');
+
+  var list = await fns.rows('call_board', null, { q: 'GA3000' }, ADMIN, ACCESS);
+  assert.equal(list.rows[0].linesText, '#shipments ✓ · #ops-alerts — skipped · Email: {{customer.email}}, ops@acme.com ✓ · Orders API: POST /orders/{{order_id}}/events ✓');
+
+  // Another status: neither the email nor the call.
+  handed.length = 0; mails.length = 0;
+  r = await hook({ order_id: 'GA3001', current_status: 'IN TRANSIT' });
+  assert.equal((await finished(r.body.dataArray[0].runId)).status, 'success');
+  assert.deepEqual([handed.length, mails.length], [0, 0]);
+
+  // The design is in use by both lines, so it cannot be deleted.
+  await assert.rejects(fns.press('slack_design_board', 'removeTextDesign', { id: words.id }, ADMIN, ACCESS), function(e) {
+    return e.status === 422 && /email \{\{customer\.email\}\}, ops@acme\.com/.test(e.message);
+  });
 });

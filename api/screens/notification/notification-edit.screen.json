@@ -106,7 +106,7 @@
       "h": 0.36,
       "z": 7,
       "props": {
-        "title": "Lines — each sends this call to one channel",
+        "title": "Slack messages \u2014 each posts this call to one channel",
         "source": "notification_lines",
         "belongsTo": "notificationId",
         "editScreen": "notification_line_edit",
@@ -129,6 +129,98 @@
           {
             "field": "sender",
             "label": "Sent by"
+          },
+          {
+            "field": "whenField",
+            "label": "Only when"
+          },
+          {
+            "field": "enabled",
+            "label": "Enabled"
+          }
+        ]
+      }
+    },
+    {
+      "id": "emails",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.95,
+      "w": 0.92,
+      "h": 0.36,
+      "z": 8,
+      "props": {
+        "title": "Emails \u2014 each sends this call to the addresses given",
+        "source": "notification_emails",
+        "belongsTo": "notificationId",
+        "editScreen": "notification_email_edit",
+        "openIn": "popup",
+        "actions": [
+          "new",
+          "edit",
+          "delete"
+        ],
+        "pageSize": 20,
+        "columns": [
+          {
+            "field": "designId",
+            "label": "Design"
+          },
+          {
+            "field": "sendTo",
+            "label": "Send to"
+          },
+          {
+            "field": "subject",
+            "label": "Subject"
+          },
+          {
+            "field": "whenField",
+            "label": "Only when"
+          },
+          {
+            "field": "enabled",
+            "label": "Enabled"
+          }
+        ]
+      }
+    },
+    {
+      "id": "calls",
+      "type": "list",
+      "x": 0.04,
+      "y": 1.33,
+      "w": 0.92,
+      "h": 0.36,
+      "z": 9,
+      "props": {
+        "title": "API calls \u2014 each hands this call on to another system",
+        "source": "notification_api_calls",
+        "belongsTo": "notificationId",
+        "editScreen": "notification_api_call_edit",
+        "openIn": "popup",
+        "actions": [
+          "new",
+          "edit",
+          "delete"
+        ],
+        "pageSize": 20,
+        "columns": [
+          {
+            "field": "connection",
+            "label": "API connection"
+          },
+          {
+            "field": "method",
+            "label": "Method"
+          },
+          {
+            "field": "path",
+            "label": "Path"
+          },
+          {
+            "field": "sendWhat",
+            "label": "What to send"
           },
           {
             "field": "whenField",
@@ -191,7 +283,7 @@
             "action": "newNotificationSecret",
             "ask": {
               "title": "Make a new secret?",
-              "message": "Senders must use the new one: the old secret stops working at once. The new one is shown once — copy it then."
+              "message": "Senders must use the new one: the old secret stops working at once. The new one is shown once \u2014 copy it then."
             },
             "when": [
               {

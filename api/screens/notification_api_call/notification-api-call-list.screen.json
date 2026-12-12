@@ -1,0 +1,58 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "notification_api_call_list",
+  "name": "Notification api calls",
+  "units": "fraction",
+  "aspect": 1,
+  "width": 800,
+  "nodes": [
+    {
+      "id": "list",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.8,
+      "z": 1,
+      "props": {
+        "title": "Notification api calls",
+        "pageSize": 10,
+        "actions": [
+          "new",
+          "edit",
+          "delete"
+        ],
+        "openIn": "popup",
+        "editScreen": "notification_api_call_edit",
+        "columns": [
+          {
+            "field": "connection",
+            "label": "API connection"
+          },
+          {
+            "field": "method",
+            "label": "Method"
+          },
+          {
+            "field": "path",
+            "label": "Path"
+          },
+          {
+            "field": "sendWhat",
+            "label": "What to send"
+          },
+          {
+            "field": "whenField",
+            "label": "Value at"
+          },
+          {
+            "field": "enabled",
+            "label": "Enabled"
+          }
+        ]
+      }
+    }
+  ],
+  "source": "notification_api_calls"
+}
