@@ -5,15 +5,39 @@
     "scheme": "xeplrslacknotifier",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "ios": { "supportsTablet": true, "bundleIdentifier": "com.example.xeplrslacknotifier" },
-    "android": { "package": "com.example.xeplrslacknotifier" },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.xeplrslacknotifier"
+    },
+    "android": {
+      "package": "com.example.xeplrslacknotifier",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0d1117"
+      }
+    },
     "plugins": [
       "expo-router",
       "expo-status-bar",
       "@react-native-community/datetimepicker",
-      ["expo-camera", { "cameraPermission": "Xeplr Slack Notifier uses the camera to take photos and read barcodes", "recordAudioAndroid": false, "barcodeScannerEnabled": true }],
-      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Xeplr Slack Notifier uses the camera to take photos and read barcodes",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ]
   }
 }
