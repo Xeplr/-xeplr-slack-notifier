@@ -1,0 +1,114 @@
+{
+  "entity": "notification email",
+  "columns": 2,
+  "fields": [
+    {
+      "label": "Notification",
+      "type": "dropdown",
+      "table": "notifications",
+      "required": true
+    },
+    {
+      "label": "Design",
+      "type": "dropdown",
+      "table": "factory_designs",
+      "required": true
+    },
+    {
+      "label": "Send to",
+      "name": "sendTo",
+      "type": "autocomplete",
+      "suggestFrom": "emailRecipients",
+      "minChars": 1,
+      "required": true,
+      "placeholder": "ops@acme.com, or pick a value from the call",
+      "validation": {
+        "maxLength": 2000
+      }
+    },
+    {
+      "label": "Subject",
+      "name": "subject",
+      "required": true,
+      "placeholder": "e.g. Order {{order_id}} is {{current_status}}",
+      "validation": {
+        "maxLength": 300
+      }
+    },
+    {
+      "label": "Enabled",
+      "type": "checkbox",
+      "default": true
+    },
+    {
+      "type": "label",
+      "text": "Only when \u2014 leave blank to send every call",
+      "variant": "subheading"
+    },
+    {
+      "label": "Value at",
+      "name": "whenField",
+      "type": "autocomplete",
+      "suggestFrom": "payloadPaths",
+      "minChars": 1,
+      "placeholder": "e.g. current_status"
+    },
+    {
+      "label": "Test",
+      "name": "whenOp",
+      "type": "dropdown",
+      "options": [
+        {
+          "id": "eq",
+          "name": "is"
+        },
+        {
+          "id": "neq",
+          "name": "is not"
+        },
+        {
+          "id": "contains",
+          "name": "contains"
+        },
+        {
+          "id": "notContains",
+          "name": "does not contain"
+        },
+        {
+          "id": "startsWith",
+          "name": "starts with"
+        },
+        {
+          "id": "gt",
+          "name": "is more than"
+        },
+        {
+          "id": "lt",
+          "name": "is less than"
+        },
+        {
+          "id": "notEmpty",
+          "name": "is not blank"
+        },
+        {
+          "id": "isEmpty",
+          "name": "is blank"
+        }
+      ]
+    },
+    {
+      "label": "Value",
+      "name": "whenValue",
+      "validation": {
+        "maxLength": 500
+      }
+    }
+  ],
+  "listColumns": [
+    "designId",
+    "sendTo",
+    "subject",
+    "whenField",
+    "enabled"
+  ]
+}

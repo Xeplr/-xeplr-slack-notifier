@@ -5,8 +5,9 @@
 //                    with X-Api-Key + X-Api-Secret (the notification's own)
 //   the address      → hookSource() below: the notification with that hook id,
 //                    its API key and the secret's hash, on/off, and its lines —
+//                    Slack lines, emails and API calls (three forms, one list):
 //                    each line's design (the WHOLE document, text or Slack),
-//                    sender, connection, channel, only-when
+//                    sender, where it goes, only-when
 //   the run          the one workflow below (keepWorkflow): one step,
 //                    notify (@xeplr/actions), given what was posted and the
 //                    lines — it checks each line's only-when, fills the
@@ -27,7 +28,7 @@ var TIME_ZONE = 'Asia/Kolkata';
 var WORKFLOW = {
   key: KEY,
   name: 'Notifier',
-  description: 'A call to a notification\'s address → its lines, each sent by its sender.',
+  description: 'A call to a notification\'s address → its lines (Slack, email, API calls), each sent by its sender.',
   steps: [{
     stepKey: 'send',
     name: 'Send',
@@ -57,7 +58,11 @@ async function designOf(id) {
   return null;
 }
 
-/** One notification line, as notify's `lines` takes it. */
+function whenRules(row) {
+  return row.whenField ? [{ field: row.whenField, op: row.whenOp || 'eq', value: row.whenValue === null ? '' : row.whenValue }] : [];
+}
+
+/** One Slack line, as notify's `lines` takes it. */
 async function lineOf(line) {
   return {
     label: line.channel || null,
@@ -65,8 +70,37 @@ async function lineOf(line) {
     sender: line.sender || 'slack',
     connectionInfoId: line.slackConnectionId,
     channel: line.slackChannelId || String(line.channel || '').replace(/^#/, ''),
-    when: line.whenField ? [{ field: line.whenField, op: line.whenOp || 'eq', value: line.whenValue === null ? '' : line.whenValue }] : []
+    when: whenRules(line)
   };
+}
+
+/** One email line: the `email` sender (@xeplr/actions) sends it through this app's own mail service. */
+async function emailOf(row) {
+  return { label: 'Email: ' + row.sendTo, design: await designOf(row.designId), sender: 'email', to: row.sendTo, subject: row.subject, when: whenRules(row) };
+}
+
+/** One API call line: the `api` sender hands the call on through the saved API connection. */
+async function callOf(row) {
+  var out = { label: (row.connection || 'API') + ': ' + (row.method || 'POST') + ' ' + (row.path || '/'), sender: 'api', connectionInfoId: row.apiConnectionId,
+    method: row.method || 'POST', path: row.path || '', send: row.sendWhat || 'received', when: whenRules(row) };
+  if (row.designId) out.design = await designOf(row.designId);
+  return out;
+}
+
+// Each kind of line: its table, and how a row becomes a notify line. All of a
+// notification's enabled lines run on every accepted call, in the order made.
+var LINE_TABLES = [['notification_lines', lineOf], ['notification_emails', emailOf], ['notification_api_calls', callOf]];
+
+/** Every enabled line of a notification, whichever kind, in the order they were made. */
+async function linesOf(knex, notificationId) {
+  var all = [];
+  for (var i = 0; i < LINE_TABLES.length; i++) {
+    if (!(await hasTable(knex, LINE_TABLES[i][0]))) continue;
+    var rows = await knex(LINE_TABLES[i][0]).where({ notificationId: notificationId, isActive: true, enabled: true }).orderBy('recordCreatedDate');
+    rows.forEach(function(r) { all.push({ at: new Date(r.recordCreatedDate || 0).getTime(), row: r, make: LINE_TABLES[i][1] }); });
+  }
+  all.sort(function(a, b) { return a.at - b.at; });
+  return Promise.all(all.map(function(x) { return x.make(x.row); }));
 }
 
 /** What a hook id is, for the engine (registerHookSource). null: not one of ours. */
@@ -75,9 +109,6 @@ async function hookSource(hookId) {
   if (!(await hasTable(knex, 'notifications'))) return null;
   var n = await knex('notifications').where({ hookId: String(hookId), isActive: true }).first();
   if (!n) return null;
-  var lines = (await hasTable(knex, 'notification_lines'))
-    ? await knex('notification_lines').where({ notificationId: n.id, isActive: true, enabled: true }).orderBy('recordCreatedDate')
-    : [];
   // A notification with its own API key asks for X-Api-Key + X-Api-Secret;
   // one made before keys (no apiKey yet) still takes its old X-Hook-Secret.
   var caller = n.apiKey && n.secretHash
@@ -86,7 +117,7 @@ async function hookSource(hookId) {
   return Object.assign({
     workflowKey: KEY,
     enabled: Boolean(n.enabled),
-    data: { notificationId: n.id, notificationName: n.name, lines: await Promise.all(lines.map(lineOf)) }
+    data: { notificationId: n.id, notificationName: n.name, lines: await linesOf(knex, n.id) }
   }, caller);
 }
 
@@ -135,10 +166,21 @@ async function recentCalls(limit) {
 /** The notification lines that send with a design: "Shipping → #ops". */
 async function usedBy(designId) {
   var knex = await db();
-  if (!(await hasTable(knex, 'notification_lines'))) return [];
-  var rows = await knex('notification_lines as l').leftJoin('notifications as n', 'n.id', 'l.notificationId')
-    .where({ 'l.designId': String(designId), 'l.isActive': true }).select('n.name', 'l.channel');
-  return rows.map(function(r) { return (r.name || 'A notification') + ' → ' + r.channel; });
+  var out = [];
+  var where = { 'l.designId': String(designId), 'l.isActive': true };
+  if (await hasTable(knex, 'notification_lines')) {
+    (await knex('notification_lines as l').leftJoin('notifications as n', 'n.id', 'l.notificationId').where(where).select('n.name', 'l.channel'))
+      .forEach(function(r) { out.push((r.name || 'A notification') + ' → ' + r.channel); });
+  }
+  if (await hasTable(knex, 'notification_emails')) {
+    (await knex('notification_emails as l').leftJoin('notifications as n', 'n.id', 'l.notificationId').where(where).select('n.name', 'l.sendTo'))
+      .forEach(function(r) { out.push((r.name || 'A notification') + ' → email ' + r.sendTo); });
+  }
+  if (await hasTable(knex, 'notification_api_calls')) {
+    (await knex('notification_api_calls as l').leftJoin('notifications as n', 'n.id', 'l.notificationId').where(where).select('n.name', 'l.connection'))
+      .forEach(function(r) { out.push((r.name || 'A notification') + ' → API ' + r.connection); });
+  }
+  return out;
 }
 
 /** A time as people here read it: "11 Dec, 12:08 pm". */

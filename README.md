@@ -4,7 +4,8 @@
 parcel moved, a form tool says somebody signed up, a shop says an order was
 paid: each sender gets **one address** of its own, and what it posts becomes a
 Slack message laid out the way you drew it — in the channel you chose, only
-when you said so.
+when you said so. The same call can also send **emails** and be **handed on
+to another system's API**: one call, as many actions as you like.
 
 Open source (MIT). An xeplr application, created by [`@xeplr/cli`](https://www.npmjs.com/package/@xeplr/cli).
 
@@ -12,7 +13,7 @@ Open source (MIT). An xeplr application, created by [`@xeplr/cli`](https://www.n
 
 ```
 a sender POSTs JSON ─▶ /api/workflow/public/hooks/<hook id> ─▶ the notification ─▶ each of its lines:
-                       (one per notification)                                       only when …?  ─▶ its design, filled ─▶ its channel
+                       (one per notification)                                       only when …?  ─▶ a Slack channel, an email, or another system's API
 ```
 
 The app is mostly configuration. Each part is an open-source xeplr library:
@@ -20,10 +21,10 @@ The app is mostly configuration. Each part is an open-source xeplr library:
 | part | library |
 |---|---|
 | the address, and the run each call starts (the notifier's one workflow, kept by the app at start) | `@xeplr/workflow-engine`, `@xeplr/workflow-api` |
-| sending: the design filled with the call, each line's *only when*, handed to the line's sender (Slack today: a bot or a webhook) | `@xeplr/actions` `notify` + its `slack` sender |
+| sending: the design filled with the call, each line's *only when*, handed to the line's sender (Slack: a bot or a webhook; email; another system's API) | `@xeplr/actions` `notify` + its `slack`, `email` and `api` senders |
 | the designers (text, Slack) | `@xeplr/ui-factory` |
 | where designs are kept and the designers' routes | `@xeplr/factory` (`factory_designs`, `/api/factory/text/…`, `/api/factory/slack/…`) |
-| the Slack connections and their channels | `@xeplr/connections` |
+| the Slack connections and their channels, the API connections | `@xeplr/connections` |
 
 The app itself holds the forms (`api/screens/`), the menus, and
 `api/lib/notifier.js`, which turns a notification into the run's data.
@@ -33,6 +34,8 @@ The app itself holds the forms (`api/screens/`), the menus, and
 | **Design** | a **text message** — plain words with `{{values}}`, for any sender (Slack today) — or a **Slack message**, drawn in Slack's own blocks (heading, text, fields, *each item* of a list, a *table* of a list — item and price, say — picture, buttons, divider, small print) against a **sample** of what the sender posts. `{{order_id}}` puts a value in; `{{amount\|money}}`, `\|date`, `\|upper`… format it. The preview is the message Slack would get for the sample. | rail → **Designs** |
 | **Notification** | one kind of call — "Shiprocket shipment updates". Saving it gives it an address nobody can guess (`/api/workflow/public/hooks/<24 characters>`) and its own **API key**. **New secret** makes the secret that goes with it — shown once, copy it then; only its hash is kept, and a new one replaces the old at once. Every call sends both, in `X-Api-Key` and `X-Api-Secret`. (A notification made before keys keeps taking its old `X-Hook-Secret` until it is saved or given a new secret.) Turn it off to refuse its calls. | rail → **Notifications** |
 | **Line** | one design, **sent by** one sender (Slack today), to one channel, on a notification. Several lines send the same call to several channels, each in its own layout. **Only when** — a value in the call, a test, a value (`current_status` *is* `DELIVERED`) — leave it blank to send every call. | a notification → **Lines** |
+| **Email** | a text design sent as an email, through this app's own mail service (the same one as sign-in mails: `SMTP_*`). **Send to**: addresses, or a value from the call (`{{customer.email}}`) — pick it from the list; **Subject** with `{{values}}`. Its own *only when*. | a notification → **Emails** |
+| **API call** | the call handed on to another system: a saved **API connection** (Settings → Connections → API: its address and sign-in), **POST / PUT / PATCH**, a **path** after that address (`/orders/{{order_id}}/events`), and **what to send**: the call as it came (no design needed), a text design's words, or both. An answer that is not 2xx is on **Calls** with its status. Its own *only when*. | a notification → **API calls** |
 | **Call** | every call a sender made — a run of the notifier's workflow: what was posted, what each line did, and Slack's answer. **Send again** on any of them (a new run, through the lines as they are now). A refused call (wrong key or secret, turned off) is answered with its reason but not listed. A designer's **Use a call a sender made…** takes a real one as the sample. | rail → **Calls** |
 | **Slack connection** | how it posts, saved in **Settings → Connections → Slack**, sealed like every login there: a **bot** (its *Bot User OAuth Token*, `xoxb-…`) posts into any channel it is in; an **incoming webhook** posts into the one channel it was made for. Several are fine (several workspaces): a line's channel says which. | settings → **Connections** |
 
@@ -54,7 +57,8 @@ picked in the line.
 3. **Designs → + New** (a text message, or a Slack one): paste what the sender posts as the sample (or wait for its first call and pick it under *Use a call a sender made…*), add blocks, **Save**, **Send a test** to a channel.
 4. **Notifications → + New**: a name, **Save**. Open it: *Where senders post* has the address and the API key; press **New secret** (beside Save) and copy the secret it shows.
 5. On the notification, **Lines → + New**: the design, who sends it, where it posts (**Post to**: type part of a channel's or webhook's name and pick it), and *only when* if it should not go every time.
-6. Give the sender the address, the key and the secret. Each call is on **Calls**.
+6. Also, or instead: **Emails → + New** (a text design, who it goes to, a subject) and **API calls → + New** (an API connection, the path, what to send). Every line of every kind runs on each call, each only when it holds.
+7. Give the sender the address, the key and the secret. Each call is on **Calls**, with what each line did.
 
 A private channel needs the bot invited first (`/invite @your-bot`); a public one does not.
 
@@ -84,10 +88,10 @@ is on **Calls**, with Slack's reason in plain words.
 
 | table | made by | holds |
 |---|---|---|
-| `notifications`, `notification_lines` | publishing their forms (`api/screens/`) | one row per notification and per line, a column per field |
+| `notifications`, `notification_lines`, `notification_emails`, `notification_api_calls` | publishing their forms (`api/screens/`) | one row per notification and per line (Slack, email, API call), a column per field |
 | `factory_designs` | `@xeplr/factory`'s migrations (at start) | a design: its kind (`slack`), its name, and the design document (the designer's, kind `xeplr-slack`) |
 | `workflow_runs`, `workflow_step_runs` | `@xeplr/workflow-engine`, in `DB_WORKFLOW` | every call: the payload as it came, the lines it was sent with, what each did, the status |
-| `connection_info` | `@xeplr/connections` | the Slack bots' tokens and webhook addresses, encrypted with `ENCRYPTION_KEY` |
+| `connection_info` | `@xeplr/connections` | the Slack bots' tokens and webhook addresses, and the API connections' sign-ins, encrypted with `ENCRYPTION_KEY` |
 
 No new settings: the app runs on what every xeplr app has. The address shown
 for a notification uses the app's own address — the one sign-up emails link to

@@ -8,12 +8,16 @@
 //   notification_line_edit    notificationLineBeforeSave     beforeSave     here: the channel typed → @xeplr/connections slackChannels.pick
 //                             slackChannels                  suggest        @xeplr/connections (fills slackChannelId, slackConnectionId)
 //                             payloadPaths                   suggest        here: values senders posted
+//   notification_email_edit   notificationEmailBeforeSave    beforeSave     here: addresses / {{values}} checked, a text design only
+//                             emailRecipients                suggest        here: addresses used before, {{values}} that hold an address
+//   notification_api_call_edit    notificationCallBeforeSave     beforeSave     here: the API connection typed → @xeplr/connections connectionChoices.pick
+//                             apiConnections                 suggest        @xeplr/connections connectionChoices (fills apiConnectionId)
 //   slack_design_board        textDesignList / removeTextDesign  listRows/button @xeplr/factory designFunctions (text)
 //                             designList / removeDesign      listRows/button @xeplr/factory designFunctions (slack)
 //   call_board                callList / resendCall          listRows/button @xeplr/workflow-api runsList (the workflow's runs)
 
 var { register } = require('@xeplr/actions');
-var { slackChannels } = require('@xeplr/connections');
+var { slackChannels, connectionChoices } = require('@xeplr/connections');
 var { runsList } = require('@xeplr/workflow-api');
 var factory = require('@xeplr/factory');
 var notifier = require('../lib/notifier');
@@ -86,35 +90,61 @@ register({
 
 slackChannels.functions.forEach(register);
 
+/** Every value senders posted — recent calls and the designs' samples: Map path → an example value. */
+async function postedPaths() {
+  var m = await import('@xeplr/ui-factory/model');
+  var seen = new Map();
+  function take(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    m.samplePaths(payload).forEach(function(p) {
+      if (!p.list && !seen.has(p.path)) seen.set(p.path, p.value);
+    });
+  }
+  (await notifier.recentCalls(20)).forEach(function(c) { take(c.payload); });
+  var designs = factory.designs();
+  var kinds = ['text', 'slack'];
+  for (var k = 0; k < kinds.length; k++) {
+    var all = await designs.list(kinds[k]);
+    for (var i = 0; i < all.length; i++) take(((await designs.get(kinds[k], all[i].id)).document || {}).sample);
+  }
+  return seen;
+}
+
 register({
   name: 'payloadPaths',
   event: 'suggest',
   description: 'Values senders posted — from recent calls and the designs\' samples — for a line\'s "only when".',
   execute: async function(ctx) {
-    var m = await import('@xeplr/ui-factory/model');
     var want = String(ctx.query.q || '').toLowerCase();
-    var seen = new Map();
-    function take(payload) {
-      if (!payload || typeof payload !== 'object') return;
-      m.samplePaths(payload).forEach(function(p) {
-        if (!p.list && !seen.has(p.path)) seen.set(p.path, p.value);
-      });
-    }
-    (await notifier.recentCalls(20)).forEach(function(c) { take(c.payload); });
-    var designs = factory.designs();
-    var kinds = ['text', 'slack'];
-    for (var k = 0; k < kinds.length; k++) {
-      var all = await designs.list(kinds[k]);
-      for (var i = 0; i < all.length; i++) take(((await designs.get(kinds[k], all[i].id)).document || {}).sample);
-    }
     var out = [];
-    seen.forEach(function(value, path) {
+    (await postedPaths()).forEach(function(value, path) {
       if (want && path.toLowerCase().indexOf(want) === -1) return;
       out.push({ value: path, label: path, sub: value === undefined || value === null ? '' : 'e.g. ' + String(value).slice(0, 60) });
     });
     return out.slice(0, 20);
   }
 });
+
+/** A line's "only when", whole or empty: a field without a test or a value is refused on its own field. */
+function whenOf(ctx, v) {
+  var field = String(v.whenField || '').trim();
+  if (!field) {
+    v.whenField = null; v.whenOp = null; v.whenValue = null;
+    return v;
+  }
+  v.whenField = field;
+  v.whenOp = v.whenOp || 'eq';
+  if (NO_VALUE_OPS.indexOf(v.whenOp) !== -1) v.whenValue = null;
+  else if (v.whenValue === null || v.whenValue === undefined || String(v.whenValue).trim() === '') ctx.reject('Say what "' + field + '" is compared with', { field: 'whenValue' });
+  return v;
+}
+
+/** The design a line names must be a text design (email and API send words). */
+async function textDesignOr(ctx, designId, field) {
+  if (!designId) return;
+  var d = await factory.designs().get('text', String(designId)).catch(function() { return null; });
+  if (!d) ctx.reject('Choose a text design: emails and API calls send words, not Slack blocks', { field: field || 'designId' });
+}
 
 register({
   name: 'notificationLineBeforeSave',
@@ -140,16 +170,88 @@ register({
       v.slackConnectionId = hit.connectionId;
     }
 
-    var field = String(v.whenField || '').trim();
-    if (!field) {
-      v.whenField = null; v.whenOp = null; v.whenValue = null;
-    } else {
-      v.whenField = field;
-      v.whenOp = v.whenOp || 'eq';
-      if (NO_VALUE_OPS.indexOf(v.whenOp) !== -1) v.whenValue = null;
-      else if (v.whenValue === null || v.whenValue === undefined || String(v.whenValue).trim() === '') ctx.reject('Say what "' + field + '" is compared with', { field: 'whenValue' });
+    return whenOf(ctx, v);
+  }
+});
+
+// ── notification_email_edit ──────────────────────────────────────────────
+var ADDRESS = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
+var VALUE = /^\{\{\s*[^{}]+\s*\}\}$/;
+
+register({
+  name: 'emailRecipients',
+  event: 'suggest',
+  description: 'Who an email can go to: addresses used in other email lines, and values from the calls that hold an address ({{customer.email}}). Picked after a comma, it is added to the ones already there.',
+  execute: async function(ctx) {
+    var q = String(ctx.query.q || '');
+    var cut = q.lastIndexOf(',');
+    var before = cut === -1 ? '' : q.slice(0, cut + 1).trim() + ' ';
+    var want = q.slice(cut + 1).trim().replace(/^\{+/, '').toLowerCase();
+    var out = [];
+    (await postedPaths()).forEach(function(value, path) {
+      var looks = /mail/i.test(path) || ADDRESS.test(String(value || ''));
+      if (!looks || (want && path.toLowerCase().indexOf(want) === -1)) return;
+      out.push({ value: before + '{{' + path + '}}', label: '{{' + path + '}}', sub: 'From the call' + (value ? ', e.g. ' + String(value).slice(0, 60) : '') });
+    });
+    var knex = await require('../db/setup');
+    var used = await knex('notification_emails').where({ isActive: true }).select('sendTo').catch(function() { return []; });
+    var seen = new Set();
+    used.forEach(function(r) {
+      String(r.sendTo || '').split(/[,;]+/).map(function(a) { return a.trim(); }).forEach(function(a) {
+        if (!ADDRESS.test(a) || seen.has(a) || (want && a.toLowerCase().indexOf(want) === -1)) return;
+        seen.add(a);
+        out.push({ value: before + a, label: a, sub: 'Used in another email' });
+      });
+    });
+    return out.slice(0, 20);
+  }
+});
+
+register({
+  name: 'notificationEmailBeforeSave',
+  event: 'beforeSave',
+  description: 'Checks each address in "Send to" (an address, or a {{value}} from the call), keeps each once, and needs a subject and a text design.',
+  execute: async function(ctx) {
+    var v = Object.assign({}, ctx.values);
+    var list = String(v.sendTo || '').split(/[,;\n]+/).map(function(a) { return a.trim(); }).filter(Boolean);
+    if (!list.length) ctx.reject('Say who it goes to: an address, or a value from the call', { field: 'sendTo' });
+    var wrong = list.filter(function(a) { return !ADDRESS.test(a) && !VALUE.test(a); });
+    if (wrong.length) ctx.reject('Not an email address: ' + wrong.join(', ') + ' — or pick a {{value}} from the list', { field: 'sendTo' });
+    if (list.length > 50) ctx.reject('At most 50 addresses', { field: 'sendTo' });
+    v.sendTo = list.filter(function(a, i) { return list.indexOf(a) === i; }).join(', ');
+    v.subject = String(v.subject || '').replace(/\s+/g, ' ').trim();
+    if (!v.subject) ctx.reject('Give it a subject', { field: 'subject' });
+    await textDesignOr(ctx, v.designId);
+    return whenOf(ctx, v);
+  }
+});
+
+// ── notification_api_call_edit ───────────────────────────────────────────────
+connectionChoices.functions({ name: 'apiConnections', types: ['api'], fill: 'apiConnectionId' }).forEach(register);
+
+register({
+  name: 'notificationCallBeforeSave',
+  event: 'beforeSave',
+  description: 'Finds the API connection typed among the saved ones (when it was not picked from the list), keeps the path to the part after the address, and needs a text design when the words are sent.',
+  execute: async function(ctx) {
+    var v = Object.assign({}, ctx.values);
+    var typed = String(v.connection || '').trim();
+    if (!typed) ctx.reject('Choose the API connection to call', { field: 'connection' });
+    var hit = await connectionChoices.pick(typed, ['api'], v.apiConnectionId);
+    if (!hit) {
+      var any = (await connectionChoices.find('', ['api'])).length;
+      ctx.reject(any ? 'No saved API connection is called "' + typed + '". Pick one from the list' : 'Save an API connection first: Settings → Connections → New → API', { field: 'connection' });
     }
-    return v;
+    v.connection = hit.label;
+    v.apiConnectionId = hit.id;
+    v.method = ['POST', 'PUT', 'PATCH'].indexOf(String(v.method || 'POST').toUpperCase()) !== -1 ? String(v.method || 'POST').toUpperCase() : 'POST';
+    v.path = String(v.path || '').trim();
+    if (/^https?:\/\//i.test(v.path)) ctx.reject('Only the part after the connection\'s address, e.g. /alerts — the address is the connection\'s', { field: 'path' });
+    if (v.path && v.path.charAt(0) !== '/') v.path = '/' + v.path;
+    v.sendWhat = ['received', 'message', 'both'].indexOf(v.sendWhat) !== -1 ? v.sendWhat : 'received';
+    if (v.sendWhat !== 'received' && !v.designId) ctx.reject('Choose the design whose words are sent', { field: 'designId' });
+    await textDesignOr(ctx, v.designId);
+    return whenOf(ctx, v);
   }
 });
 

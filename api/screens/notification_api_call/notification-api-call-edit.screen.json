@@ -1,0 +1,299 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "notification_api_call_edit",
+  "name": "Add / edit notification api call",
+  "units": "fraction",
+  "aspect": 1,
+  "width": 800,
+  "nodes": [
+    {
+      "id": "label",
+      "type": "label",
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.07,
+      "z": 1,
+      "props": {
+        "text": "Add / edit notification api call",
+        "variant": "heading"
+      }
+    },
+    {
+      "id": "notificationId",
+      "type": "dropdown",
+      "x": 0.04,
+      "y": 0.15,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 2,
+      "props": {
+        "label": "Notification",
+        "placeholder": "Select\u2026",
+        "data": {
+          "source": "table",
+          "table": "notifications"
+        },
+        "required": true,
+        "name": "notificationId",
+        "default": "{params.notificationId}"
+      }
+    },
+    {
+      "id": "connection",
+      "type": "autocomplete",
+      "x": 0.5125,
+      "y": 0.15,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 3,
+      "props": {
+        "label": "API connection",
+        "placeholder": "Type a saved API connection's name",
+        "name": "connection",
+        "required": true,
+        "suggestFrom": "apiConnections",
+        "minChars": 1
+      }
+    },
+    {
+      "id": "apiConnectionId",
+      "type": "text",
+      "x": 0.04,
+      "y": 0.27,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 4,
+      "props": {
+        "label": "Connection id",
+        "name": "apiConnectionId",
+        "hidden": true
+      }
+    },
+    {
+      "id": "method",
+      "type": "dropdown",
+      "x": 0.5125,
+      "y": 0.27,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 5,
+      "props": {
+        "label": "Method",
+        "placeholder": "Select\u2026",
+        "data": {
+          "source": "static",
+          "options": [
+            {
+              "id": "POST",
+              "name": "POST \u2014 add"
+            },
+            {
+              "id": "PUT",
+              "name": "PUT \u2014 replace"
+            },
+            {
+              "id": "PATCH",
+              "name": "PATCH \u2014 change part"
+            }
+          ]
+        },
+        "name": "method",
+        "required": true,
+        "default": "POST"
+      }
+    },
+    {
+      "id": "path",
+      "type": "text",
+      "x": 0.04,
+      "y": 0.39,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 6,
+      "props": {
+        "label": "Path",
+        "name": "path",
+        "placeholder": "e.g. /orders/{{order_id}}/events",
+        "validation": {
+          "maxLength": 500
+        }
+      }
+    },
+    {
+      "id": "sendWhat",
+      "type": "dropdown",
+      "x": 0.5125,
+      "y": 0.39,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 7,
+      "props": {
+        "label": "What to send",
+        "placeholder": "Select\u2026",
+        "data": {
+          "source": "static",
+          "options": [
+            {
+              "id": "received",
+              "name": "The call, as it came"
+            },
+            {
+              "id": "message",
+              "name": "The design's words"
+            },
+            {
+              "id": "both",
+              "name": "Both: words and the call"
+            }
+          ]
+        },
+        "name": "sendWhat",
+        "required": true,
+        "default": "received"
+      }
+    },
+    {
+      "id": "designId",
+      "type": "dropdown",
+      "x": 0.04,
+      "y": 0.51,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 8,
+      "props": {
+        "label": "Design",
+        "placeholder": "Select\u2026",
+        "data": {
+          "source": "table",
+          "table": "factory_designs"
+        },
+        "name": "designId"
+      }
+    },
+    {
+      "id": "enabled",
+      "type": "checkbox",
+      "x": 0.5125,
+      "y": 0.51,
+      "w": 0.4475,
+      "h": 0.05,
+      "z": 9,
+      "props": {
+        "label": "Enabled",
+        "default": true,
+        "name": "enabled"
+      }
+    },
+    {
+      "id": "label2",
+      "type": "label",
+      "x": 0.04,
+      "y": 0.63,
+      "w": 0.92,
+      "h": 0.055,
+      "z": 10,
+      "props": {
+        "text": "Only when \u2014 leave blank to send every call",
+        "variant": "subheading"
+      }
+    },
+    {
+      "id": "whenField",
+      "type": "autocomplete",
+      "x": 0.04,
+      "y": 0.725,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 11,
+      "props": {
+        "label": "Value at",
+        "placeholder": "e.g. current_status",
+        "name": "whenField",
+        "suggestFrom": "payloadPaths",
+        "minChars": 1
+      }
+    },
+    {
+      "id": "whenOp",
+      "type": "dropdown",
+      "x": 0.5125,
+      "y": 0.725,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 12,
+      "props": {
+        "label": "Test",
+        "placeholder": "Select\u2026",
+        "data": {
+          "source": "static",
+          "options": [
+            {
+              "id": "eq",
+              "name": "is"
+            },
+            {
+              "id": "neq",
+              "name": "is not"
+            },
+            {
+              "id": "contains",
+              "name": "contains"
+            },
+            {
+              "id": "notContains",
+              "name": "does not contain"
+            },
+            {
+              "id": "startsWith",
+              "name": "starts with"
+            },
+            {
+              "id": "gt",
+              "name": "is more than"
+            },
+            {
+              "id": "lt",
+              "name": "is less than"
+            },
+            {
+              "id": "notEmpty",
+              "name": "is not blank"
+            },
+            {
+              "id": "isEmpty",
+              "name": "is blank"
+            }
+          ]
+        },
+        "name": "whenOp"
+      }
+    },
+    {
+      "id": "whenValue",
+      "type": "text",
+      "x": 0.04,
+      "y": 0.845,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 13,
+      "props": {
+        "label": "Value",
+        "name": "whenValue",
+        "validation": {
+          "maxLength": 500
+        }
+      }
+    }
+  ],
+  "source": "notification_api_calls",
+  "params": [
+    {
+      "name": "notificationId"
+    }
+  ],
+  "events": {
+    "beforeSave": "notificationCallBeforeSave"
+  }
+}
