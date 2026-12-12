@@ -102,17 +102,21 @@ function Shell() {
   // with no error anywhere. The text shown is the row's label (Configure UI →
   // Menu), in the order set there — never written here. `path` is how the rail
   // marks the page you are on (and /notifications/12 still counts as Notifications).
+  //
+  // GROUPS: Home alone at the top, then the notifier's three pages together,
+  // then Flows; a gap between them in the rail, a small heading in the open
+  // menu. The order inside comes from the menu rows (0008_menu_order.sql).
   const drawerItems = useMemo(() => [
     { key: 'Home', icon: HomeIcon, path: '/home', clickHandler: () => navigate('/home') },
     // The notifier (migrations-auth/0007_slack.sql).
-    { key: 'Notifications', icon: NotificationsIcon, path: '/notifications', clickHandler: () => navigate('/notifications') },
-    { key: 'Designs', icon: DesignsIcon, path: '/designs', clickHandler: () => navigate('/designs') },
-    { key: 'Calls', icon: CallsIcon, path: '/calls', clickHandler: () => navigate('/calls') },
+    { key: 'Notifications', group: 'Notifier', icon: NotificationsIcon, path: '/notifications', clickHandler: () => navigate('/notifications') },
+    { key: 'Designs', group: 'Notifier', icon: DesignsIcon, path: '/designs', clickHandler: () => navigate('/designs') },
+    { key: 'Calls', group: 'Notifier', icon: CallsIcon, path: '/calls', clickHandler: () => navigate('/calls') },
     // Always in the rail — the page says when Xeplr Workflow is not connected.
-    { key: 'Flows', icon: FlowsIcon, path: '/flows', clickHandler: () => navigate('/flows') },
+    { key: 'Flows', group: 'Automation', icon: FlowsIcon, path: '/flows', clickHandler: () => navigate('/flows') },
     // Every form added to the menu, with no code: "form:crop" opens /forms/crop.
     ...menus.filter((key) => key.startsWith(FORM_MENU_PREFIX)).map((key) => ({
-      key, icon: FormsIcon,
+      key, group: 'Records', icon: FormsIcon,
       path: '/forms/' + key.slice(FORM_MENU_PREFIX.length),
       clickHandler: () => navigate('/forms/' + key.slice(FORM_MENU_PREFIX.length))
     }))
@@ -120,13 +124,12 @@ function Shell() {
 
   return (
     <div className="app">
-      {/* SAMPLE LOGOS — replace public/logo.svg and public/logo-wide.svg with
-          your own. `logo` is the small mark in the top bar and the collapsed
-          rail; `expandedLogo` is the wider wordmark the rail swaps to when you
-          widen it. */}
+      {/* The xeplr X: `logo` in the phone's top bar and the open menu,
+          `expandedLogo` the wordmark the open menu shows; the tab's icon is
+          public/favicon.png (index.html). The rail's top button is ☰. */}
       <NavPage
-        logo="/logo.svg"
-        expandedLogo="/logo-wide.svg"
+        logo="/logo.png"
+        expandedLogo="/logo-wide.png"
         notifications={notifications}
         settingsOverrides={settingsOverrides}
         drawerItems={drawerItems}
