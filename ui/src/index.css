@@ -33,9 +33,11 @@ body { margin: 0; }
   color: var(--xeplr-text-primary);
 }
 
-/* Links in a page take the theme's accent (a browser's own blue is
-   unreadable on the dark themes and clashes with the light ones). */
-.main a:not(.app-btn) { color: var(--xeplr-accent); }
+/* Plain links in a page take the theme's accent (a browser's own blue is
+   unreadable on the dark themes and clashes with the light ones). Only links
+   with no class: a library's link styled as a button (the Home tiles' "＋ New"
+   buttons, accent background) keeps its own colour, or its text vanishes. */
+.main a:not([class]) { color: var(--xeplr-accent); }
 
 .main {
   flex: 1;
