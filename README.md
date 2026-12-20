@@ -36,6 +36,7 @@ The app itself holds the forms (`api/screens/`), the menus, and
 | **Line** | one design, **sent by** one sender (Slack today), to one channel, on a notification. Several lines send the same call to several channels, each in its own layout. **Only when** — a value in the call, a test, a value (`current_status` *is* `DELIVERED`) — leave it blank to send every call. | a notification → **Lines** |
 | **Email** | a text design sent as an email, through this app's own mail service (the same one as sign-in mails: `SMTP_*`). **Send to**: addresses, or a value from the call (`{{customer.email}}`) — pick it from the list; **Subject** with `{{values}}`. Its own *only when*. | a notification → **Emails** |
 | **API call** | the call handed on to another system: a saved **API connection** (Settings → Connections → API: its address and sign-in), **POST / PUT / PATCH**, a **path** after that address (`/orders/{{order_id}}/events`), and **what to send**: the call as it came (no design needed), a text design's words, or both. An answer that is not 2xx is on **Calls** with its status. Its own *only when*. | a notification → **API calls** |
+| **Action** | the whole call handed to an **action** of this app's, which decides what to do with it — save it to a database, update a shipment, anything. The line picks the action by name (only actions written for calls are offered, `api/functions/calls.js`). What the action returns marks the line ✓ on **Calls**; what it refuses marks it ✗ with its reason, and the other lines still run. Its own *only when*. | a notification → **Actions** |
 | **Call** | every call a sender made — a run of the notifier's workflow: what was posted, what each line did, and Slack's answer. **Send again** on any of them (a new run, through the lines as they are now). A refused call (wrong key or secret, turned off) is answered with its reason but not listed. A designer's **Use a call a sender made…** takes a real one as the sample. | rail → **Calls** |
 | **Slack connection** | how it posts, saved in **Settings → Connections → Slack**, sealed like every login there: a **bot** (its *Bot User OAuth Token*, `xoxb-…`) posts into any channel it is in; an **incoming webhook** posts into the one channel it was made for. Several are fine (several workspaces): a line's channel says which. | settings → **Connections** |
 
@@ -57,7 +58,7 @@ picked in the line.
 3. **Designs → + New** (a text message, or a Slack one): paste what the sender posts as the sample (or wait for its first call and pick it under *Use a call a sender made…*), add blocks, **Save**, **Send a test** to a channel.
 4. **Notifications → + New**: a name, **Save**. Open it: *Where senders post* has the address and the API key; press **New secret** (beside Save) and copy the secret it shows.
 5. On the notification, **Lines → + New**: the design, who sends it, where it posts (**Post to**: type part of a channel's or webhook's name and pick it), and *only when* if it should not go every time.
-6. Also, or instead: **Emails → + New** (a text design, who it goes to, a subject) and **API calls → + New** (an API connection, the path, what to send). Every line of every kind runs on each call, each only when it holds.
+6. Also, or instead: **Emails → + New** (a text design, who it goes to, a subject) **API calls → + New** (an API connection, the path, what to send) and **Actions → + New** (an action written for calls). Every line of every kind runs on each call, each only when it holds.
 7. Give the sender the address, the key and the secret. Each call is on **Calls**, with what each line did.
 
 A private channel needs the bot invited first (`/invite @your-bot`); a public one does not.
@@ -88,7 +89,7 @@ is on **Calls**, with Slack's reason in plain words.
 
 | table | made by | holds |
 |---|---|---|
-| `notifications`, `notification_lines`, `notification_emails`, `notification_api_calls` | publishing their forms (`api/screens/`) | one row per notification and per line (Slack, email, API call), a column per field |
+| `notifications`, `notification_lines`, `notification_emails`, `notification_api_calls`, `notification_actions` | publishing their forms (`api/screens/`) | one row per notification and per line (Slack, email, API call, action), a column per field |
 | `factory_designs` | `@xeplr/factory`'s migrations (at start) | a design: its kind (`slack`), its name, and the design document (the designer's, kind `xeplr-slack`) |
 | `workflow_runs`, `workflow_step_runs` | `@xeplr/workflow-engine`, in `DB_WORKFLOW` | every call: the payload as it came, the lines it was sent with, what each did, the status |
 | `connection_info` | `@xeplr/connections` | the Slack bots' tokens and webhook addresses, and the API connections' sign-ins, encrypted with `ENCRYPTION_KEY` |

@@ -5,7 +5,7 @@
 //                    with X-Api-Key + X-Api-Secret (the notification's own)
 //   the address      → hookSource() below: the notification with that hook id,
 //                    its API key and the secret's hash, on/off, and its lines —
-//                    Slack lines, emails and API calls (three forms, one list):
+//                    Slack lines, emails, API calls and actions (four forms, one list):
 //                    each line's design (the WHOLE document, text or Slack),
 //                    sender, where it goes, only-when
 //   the run          the one workflow below (keepWorkflow): one step,
@@ -28,7 +28,7 @@ var TIME_ZONE = 'Asia/Kolkata';
 var WORKFLOW = {
   key: KEY,
   name: 'Notifier',
-  description: 'A call to a notification\'s address → its lines (Slack, email, API calls), each sent by its sender.',
+  description: 'A call to a notification\'s address → its lines (Slack, email, API calls, actions), each sent by its sender.',
   steps: [{
     stepKey: 'send',
     name: 'Send',
@@ -79,6 +79,11 @@ async function emailOf(row) {
   return { label: 'Email: ' + row.sendTo, design: await designOf(row.designId), sender: 'email', to: row.sendTo, subject: row.subject, when: whenRules(row) };
 }
 
+/** One action line: the `action` sender hands the whole call to an action registered for calls (functions/calls.js). */
+async function actionOf(row) {
+  return { label: 'Action: ' + (row.action || row.actionName), sender: 'action', actionName: row.actionName, when: whenRules(row) };
+}
+
 /** One API call line: the `api` sender hands the call on through the saved API connection. */
 async function callOf(row) {
   var out = { label: (row.connection || 'API') + ': ' + (row.method || 'POST') + ' ' + (row.path || '/'), sender: 'api', connectionInfoId: row.apiConnectionId,
@@ -89,7 +94,7 @@ async function callOf(row) {
 
 // Each kind of line: its table, and how a row becomes a notify line. All of a
 // notification's enabled lines run on every accepted call, in the order made.
-var LINE_TABLES = [['notification_lines', lineOf], ['notification_emails', emailOf], ['notification_api_calls', callOf]];
+var LINE_TABLES = [['notification_lines', lineOf], ['notification_emails', emailOf], ['notification_api_calls', callOf], ['notification_actions', actionOf]];
 
 /** Every enabled line of a notification, whichever kind, in the order they were made. */
 async function linesOf(knex, notificationId) {

@@ -12,11 +12,13 @@
 //                             emailRecipients                suggest        here: addresses used before, {{values}} that hold an address
 //   notification_api_call_edit    notificationCallBeforeSave     beforeSave     here: the API connection typed → @xeplr/connections connectionChoices.pick
 //                             apiConnections                 suggest        @xeplr/connections connectionChoices (fills apiConnectionId)
+//   notification_action_edit  notificationActionBeforeSave   beforeSave     here: the action typed → one registered for calls (@xeplr/actions callActions)
+//                             callActionChoices              suggest        here: the actions registered for calls (fills actionName)
 //   slack_design_board        textDesignList / removeTextDesign  listRows/button @xeplr/factory designFunctions (text)
 //                             designList / removeDesign      listRows/button @xeplr/factory designFunctions (slack)
 //   call_board                callList / resendCall          listRows/button @xeplr/workflow-api runsList (the workflow's runs)
 
-var { register } = require('@xeplr/actions');
+var { register, callActions } = require('@xeplr/actions');
 var { slackChannels, connectionChoices } = require('@xeplr/connections');
 var { runsList } = require('@xeplr/workflow-api');
 var factory = require('@xeplr/factory');
@@ -251,6 +253,48 @@ register({
     v.sendWhat = ['received', 'message', 'both'].indexOf(v.sendWhat) !== -1 ? v.sendWhat : 'received';
     if (v.sendWhat !== 'received' && !v.designId) ctx.reject('Choose the design whose words are sent', { field: 'designId' });
     await textDesignOr(ctx, v.designId);
+    return whenOf(ctx, v);
+  }
+});
+
+// ── notification_action_edit ─────────────────────────────────────────────────
+
+/** The action a person typed or picked, among those registered for calls: the one picked first when it still has that name. */
+function callActionOf(typed, chosenName) {
+  var want = String(typed || '').trim().toLowerCase();
+  if (!want) return null;
+  var same = callActions().filter(function(a) { return a.label.toLowerCase() === want || a.name.toLowerCase() === want; });
+  return same.filter(function(a) { return a.name === chosenName; })[0] || same[0] || null;
+}
+
+register({
+  name: 'callActionChoices',
+  event: 'suggest',
+  description: 'The actions this app registered for calls (functions/calls.js) whose name holds what is typed. Picking one fills actionName.',
+  execute: async function(ctx) {
+    var want = String((ctx.query && ctx.query.q) || '').trim().toLowerCase();
+    return callActions().filter(function(a) {
+      return !want || a.label.toLowerCase().indexOf(want) !== -1 || a.name.toLowerCase().indexOf(want) !== -1;
+    }).slice(0, 20).map(function(a) {
+      return { value: a.label, label: a.label, sub: a.description || a.name, fill: { actionName: a.name } };
+    });
+  }
+});
+
+register({
+  name: 'notificationActionBeforeSave',
+  event: 'beforeSave',
+  description: 'Finds the action typed among the ones registered for calls (when it was not picked from the list), and makes the "only when" whole or empty.',
+  execute: async function(ctx) {
+    var v = Object.assign({}, ctx.values);
+    var hit = callActionOf(v.action, v.actionName);
+    if (!String(v.action || '').trim()) ctx.reject('Choose the action to run', { field: 'action' });
+    if (!hit) {
+      ctx.reject(callActions().length ? 'No action for calls is called "' + String(v.action).trim() + '". Pick one from the list'
+        : 'This app has no actions for calls yet: a developer adds them in api/functions/calls.js', { field: 'action' });
+    }
+    v.action = hit.label;
+    v.actionName = hit.name;
     return whenOf(ctx, v);
   }
 });

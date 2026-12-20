@@ -234,6 +234,42 @@
       }
     },
     {
+      "id": "actions",
+      "type": "list",
+      "x": 0.04,
+      "y": 1.71,
+      "w": 0.92,
+      "h": 0.36,
+      "z": 11,
+      "props": {
+        "title": "Actions \u2014 each gets this whole call and decides what to do with it",
+        "source": "notification_actions",
+        "belongsTo": "notificationId",
+        "editScreen": "notification_action_edit",
+        "openIn": "popup",
+        "actions": [
+          "new",
+          "edit",
+          "delete"
+        ],
+        "pageSize": 20,
+        "columns": [
+          {
+            "field": "action",
+            "label": "Action"
+          },
+          {
+            "field": "whenField",
+            "label": "Only when"
+          },
+          {
+            "field": "enabled",
+            "label": "Enabled"
+          }
+        ]
+      }
+    },
+    {
       "id": "apiKey",
       "type": "text",
       "x": 0.04,

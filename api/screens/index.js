@@ -40,6 +40,9 @@ module.exports = {
     require('./notification_email/notification-email-list.screen.json'),
     require('./notification_api_call/notification-api-call-edit.screen.json'),
     require('./notification_api_call/notification-api-call-list.screen.json'),
+    // Actions: the whole call handed to an action of this app's (functions/calls.js).
+    require('./notification_action/notification-action-edit.screen.json'),
+    require('./notification_action/notification-action-list.screen.json'),
     require('./slack_design/slack-design-board.screen.json'),
     require('./call/call-board.screen.json'),
     // Home: the three things a notification needs, as tiles (ui/src/pages/Home.jsx
@@ -53,6 +56,7 @@ module.exports = {
     require('./notification/notification.model'),
     require('./notification_line/notification-line.model'),
     require('./notification_email/notification-email.model'),
-    require('./notification_api_call/notification-api-call.model')
+    require('./notification_api_call/notification-api-call.model'),
+    require('./notification_action/notification-action.model')
   ]
 };

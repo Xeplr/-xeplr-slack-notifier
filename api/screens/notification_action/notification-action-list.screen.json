@@ -1,0 +1,46 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "notification_action_list",
+  "name": "Notification actions",
+  "units": "fraction",
+  "aspect": 1,
+  "width": 800,
+  "nodes": [
+    {
+      "id": "list",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.8,
+      "z": 1,
+      "props": {
+        "title": "Notification actions",
+        "pageSize": 10,
+        "actions": [
+          "new",
+          "edit",
+          "delete"
+        ],
+        "openIn": "popup",
+        "editScreen": "notification_action_edit",
+        "columns": [
+          {
+            "field": "action",
+            "label": "Action"
+          },
+          {
+            "field": "whenField",
+            "label": "Value at"
+          },
+          {
+            "field": "enabled",
+            "label": "Enabled"
+          }
+        ]
+      }
+    }
+  ],
+  "source": "notification_actions"
+}
