@@ -41,6 +41,12 @@ module.exports = {
     require('./notification_api_call/notification-api-call-edit.screen.json'),
     require('./notification_api_call/notification-api-call-list.screen.json'),
     // Actions: the whole call handed to an action of this app's (functions/calls.js).
+    // Actions saved on the Actions page, and their columns — before the
+    // action lines, which offer them.
+    require('./call_action/call-action-edit.screen.json'),
+    require('./call_action/call-action-list.screen.json'),
+    require('./call_action_column/call-action-column-edit.screen.json'),
+    require('./call_action_column/call-action-column-list.screen.json'),
     require('./notification_action/notification-action-edit.screen.json'),
     require('./notification_action/notification-action-list.screen.json'),
     require('./slack_design/slack-design-board.screen.json'),
@@ -57,6 +63,8 @@ module.exports = {
     require('./notification_line/notification-line.model'),
     require('./notification_email/notification-email.model'),
     require('./notification_api_call/notification-api-call.model'),
-    require('./notification_action/notification-action.model')
+    require('./notification_action/notification-action.model'),
+    require('./call_action/call-action.model'),
+    require('./call_action_column/call-action-column.model')
   ]
 };

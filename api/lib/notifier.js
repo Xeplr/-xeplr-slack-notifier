@@ -79,9 +79,49 @@ async function emailOf(row) {
   return { label: 'Email: ' + row.sendTo, design: await designOf(row.designId), sender: 'email', to: row.sendTo, subject: row.subject, when: whenRules(row) };
 }
 
-/** One action line: the `action` sender hands the whole call to an action registered for calls (functions/calls.js). */
+// A line's actionName for an action saved on the Actions page (call_actions),
+// not one written in code: "saved:<id>".
+var SAVED = 'saved:';
+
+/**
+ * One action line. An action saved on the Actions page (actionName
+ * "saved:<id>") becomes its sender's line — "Save to a database": the
+ * `database` sender with the action's connection, table, key and columns.
+ * Any other is an action written for calls (functions/calls.js), handed the
+ * whole call by the `action` sender.
+ */
 async function actionOf(row) {
+  var name = String(row.actionName || '');
+  if (name.indexOf(SAVED) === 0) return savedActionLine(name.slice(SAVED.length), row);
   return { label: 'Action: ' + (row.action || row.actionName), sender: 'action', actionName: row.actionName, when: whenRules(row) };
+}
+
+/** A saved action as a notify line. One deleted since still runs — and fails, saying it has no connection — so the call log shows it. */
+async function savedActionLine(id, row) {
+  var a = await savedAction(id);
+  if (!a) return { label: 'Action: ' + (row.action || 'a saved action') + ' (deleted)', sender: 'database', when: whenRules(row) };
+  return {
+    label: 'Action: ' + a.name,
+    sender: 'database',
+    connectionInfoId: a.connectionInfoId,
+    table: a.tableName,
+    each: a.eachCall || 'add',
+    key: a.keyColumn || '',
+    columns: a.columns.map(function(c) { return { column: c.columnName, from: c.valueFrom }; }),
+    when: whenRules(row)
+  };
+}
+
+/** A saved action (call_actions) with its columns in the order made; null: not there, or deleted. */
+async function savedAction(id) {
+  var knex = await db();
+  if (!id || !(await hasTable(knex, 'call_actions'))) return null;
+  var a = await knex('call_actions').where({ id: String(id), isActive: true }).first();
+  if (!a) return null;
+  a.columns = (await hasTable(knex, 'call_action_columns'))
+    ? await knex('call_action_columns').where({ callActionId: a.id, isActive: true }).orderBy('recordCreatedDate')
+    : [];
+  return a;
 }
 
 /** One API call line: the `api` sender hands the call on through the saved API connection. */
@@ -168,6 +208,33 @@ async function recentCalls(limit) {
   });
 }
 
+/**
+ * Every value senders posted — recent calls and the designs' samples: Map
+ * path → an example value. `items: true` also gives a list's first item's
+ * values as paths (`scans.0.at`) — what a column of a saved row can take.
+ */
+async function postedPaths(opts) {
+  var items = Boolean(opts && opts.items);
+  var m = await import('@xeplr/ui-factory/model');
+  var seen = new Map();
+  function take(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    m.samplePaths(payload).forEach(function(p) {
+      if (p.list) return;
+      var path = items && p.of ? p.of + '.0.' + p.path.replace(/^item\./, '') : p.path;
+      if (!seen.has(path)) seen.set(path, p.value);
+    });
+  }
+  (await recentCalls(20)).forEach(function(c) { take(c.payload); });
+  var designs = factory.designs();
+  var kinds = ['text', 'slack'];
+  for (var k = 0; k < kinds.length; k++) {
+    var all = await designs.list(kinds[k]);
+    for (var i = 0; i < all.length; i++) take(((await designs.get(kinds[k], all[i].id)).document || {}).sample);
+  }
+  return seen;
+}
+
 /** The notification lines that send with a design: "Shipping → #ops". */
 async function usedBy(designId) {
   var knex = await db();
@@ -194,4 +261,4 @@ function when(at) {
   return new Intl.DateTimeFormat('en-IN', { timeZone: TIME_ZONE, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
 }
 
-module.exports = { KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };
+module.exports = { KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, postedPaths: postedPaths, savedAction: savedAction, SAVED: SAVED, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };

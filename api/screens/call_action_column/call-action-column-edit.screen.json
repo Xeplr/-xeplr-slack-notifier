@@ -1,0 +1,87 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "call_action_column_edit",
+  "name": "Column",
+  "units": "fraction",
+  "aspect": 1,
+  "width": 800,
+  "nodes": [
+    {
+      "id": "label",
+      "type": "label",
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.07,
+      "z": 1,
+      "props": {
+        "text": "Column",
+        "variant": "heading"
+      }
+    },
+    {
+      "id": "callActionId",
+      "type": "dropdown",
+      "x": 0.04,
+      "y": 0.15,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 2,
+      "props": {
+        "label": "Action",
+        "placeholder": "Select…",
+        "data": {
+          "source": "table",
+          "table": "call_actions"
+        },
+        "name": "callActionId",
+        "required": true,
+        "default": "{params.callActionId}"
+      }
+    },
+    {
+      "id": "columnName",
+      "type": "dropdown",
+      "x": 0.5125,
+      "y": 0.15,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 3,
+      "props": {
+        "label": "Column",
+        "placeholder": "Select…",
+        "data": {
+          "source": "function",
+          "function": "callActionColumns",
+          "dependsOn": [
+            "callActionId"
+          ]
+        },
+        "name": "columnName",
+        "required": true
+      }
+    },
+    {
+      "id": "valueFrom",
+      "type": "autocomplete",
+      "x": 0.04,
+      "y": 0.27,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 4,
+      "props": {
+        "label": "Value from the call",
+        "placeholder": "e.g. awb, or scans.0.status",
+        "name": "valueFrom",
+        "required": true,
+        "suggestFrom": "callValuePaths",
+        "minChars": 1
+      }
+    }
+  ],
+  "source": "call_action_columns",
+  "events": {
+    "beforeSave": "callActionColumnBeforeSave"
+  }
+}

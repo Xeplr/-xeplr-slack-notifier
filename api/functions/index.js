@@ -35,6 +35,9 @@
 //   recordDetails  Details → Details from                 record, id            { sections }
 //   feedEntries    Comments & history → Entries from      record, id            [{ id, kind, text }]
 //   suggest        Autocomplete → Suggestions from        query { q }           [{ value, label }]
+//   fieldOptions   a choice → Options come from →         field, values (the    [{ id, name }]
+//                  From a function                        fields it dependsOn),
+//                                                         signal
 //
 // Every ctx has user, access ({ roles }), tenant, knex, db() (a table, this
 // company's active rows) and reject(message, { field }) — which refuses with
@@ -72,3 +75,7 @@ require('./slack');
 
 // Actions for calls: what a notification's "Run an action" lines run (functions/calls.js).
 require('./calls');
+
+// The Actions page: actions saved in the app ("Save to a database") that a
+// notification's action lines pick (functions/callActions.js).
+require('./callActions');

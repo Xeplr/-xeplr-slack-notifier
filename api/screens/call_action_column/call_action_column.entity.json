@@ -1,0 +1,31 @@
+{
+  "entity": "call action column",
+  "columns": 2,
+  "fields": [
+    {
+      "label": "Action",
+      "name": "callActionId",
+      "type": "dropdown",
+      "table": "call_actions",
+      "required": true,
+      "default": "{params.callActionId}"
+    },
+    {
+      "label": "Column",
+      "name": "columnName",
+      "type": "dropdown",
+      "required": true,
+      "data": { "source": "function", "function": "callActionColumns", "dependsOn": ["callActionId"] }
+    },
+    {
+      "label": "Value from the call",
+      "name": "valueFrom",
+      "type": "autocomplete",
+      "suggestFrom": "callValuePaths",
+      "minChars": 1,
+      "required": true,
+      "placeholder": "e.g. awb, or scans.0.status"
+    }
+  ],
+  "listColumns": ["columnName", "valueFrom"]
+}
