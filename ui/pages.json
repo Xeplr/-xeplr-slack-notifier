@@ -22,6 +22,19 @@
       "screen": "notification_edit"
     },
     {
+      "path": "/actions",
+      "menu": "Actions",
+      "screen": "call_action_list"
+    },
+    {
+      "path": "/actions/new",
+      "screen": "call_action_edit"
+    },
+    {
+      "path": "/actions/:id",
+      "screen": "call_action_edit"
+    },
+    {
       "path": "/designs",
       "menu": "Designs",
       "screen": "slack_design_board"

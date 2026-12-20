@@ -1,0 +1,50 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "call_action_list",
+  "name": "Actions",
+  "units": "fraction",
+  "aspect": 1,
+  "width": 800,
+  "nodes": [
+    {
+      "id": "list",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.8,
+      "z": 1,
+      "props": {
+        "title": "Actions — what a notification can run on each call",
+        "pageSize": 10,
+        "actions": [
+          "new",
+          "edit",
+          "delete"
+        ],
+        "openIn": "page",
+        "editScreen": "call_action_edit",
+        "columns": [
+          {
+            "field": "name",
+            "label": "Name"
+          },
+          {
+            "field": "kind",
+            "label": "What it does"
+          },
+          {
+            "field": "tableName",
+            "label": "Table"
+          },
+          {
+            "field": "eachCall",
+            "label": "Each call"
+          }
+        ]
+      }
+    }
+  ],
+  "source": "call_actions"
+}

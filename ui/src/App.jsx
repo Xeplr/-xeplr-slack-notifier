@@ -16,6 +16,8 @@ import EditNotification from './pages/EditNotification.jsx'
 import Designs from './pages/Designs.jsx'
 import DesignEditor from './pages/DesignEditor.jsx'
 import Calls from './pages/Calls.jsx'
+import CallActions from './pages/CallActions.jsx'
+import EditCallAction from './pages/EditCallAction.jsx'
 
 // The rail is ICON-ONLY when collapsed, so a drawer item without one is
 // invisible until somebody widens the rail. Same 24x24 stroke language the
@@ -69,6 +71,15 @@ const CallsIcon = (
   </svg>
 )
 
+const ActionsIcon = (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <ellipse cx="12" cy="5" rx="8" ry="3" />
+    <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
+    <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
+  </svg>
+)
+
 // Module-level (stable reference) so NavPage's memoization actually holds.
 const notifications = { count: 0, onClick: () => {} }
 
@@ -112,6 +123,7 @@ function Shell() {
     { key: 'Notifications', group: 'Notifier', icon: NotificationsIcon, path: '/notifications', clickHandler: () => navigate('/notifications') },
     { key: 'Designs', group: 'Notifier', icon: DesignsIcon, path: '/designs', clickHandler: () => navigate('/designs') },
     { key: 'Calls', group: 'Notifier', icon: CallsIcon, path: '/calls', clickHandler: () => navigate('/calls') },
+    { key: 'Actions', group: 'Notifier', icon: ActionsIcon, path: '/actions', clickHandler: () => navigate('/actions') },
     // Always in the rail — the page says when Xeplr Workflow is not connected.
     { key: 'Flows', group: 'Automation', icon: FlowsIcon, path: '/flows', clickHandler: () => navigate('/flows') },
     // Every form added to the menu, with no code: "form:crop" opens /forms/crop.
@@ -156,6 +168,9 @@ export default function App() {
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/notifications/new" element={<EditNotification />} />
         <Route path="/notifications/:id" element={<EditNotification />} />
+        <Route path="/actions" element={<CallActions />} />
+        <Route path="/actions/new" element={<EditCallAction />} />
+        <Route path="/actions/:id" element={<EditCallAction />} />
         <Route path="/designs" element={<Designs />} />
         <Route path="/designs/text/new" element={<DesignEditor kind="text" />} />
         <Route path="/designs/text/:id" element={<DesignEditor kind="text" />} />

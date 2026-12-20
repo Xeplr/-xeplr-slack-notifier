@@ -242,7 +242,7 @@
       "h": 0.36,
       "z": 11,
       "props": {
-        "title": "Actions \u2014 each gets this whole call and decides what to do with it",
+        "title": "Actions \u2014 each runs on this call: one saved on the Actions page, or written for calls",
         "source": "notification_actions",
         "belongsTo": "notificationId",
         "editScreen": "notification_action_edit",

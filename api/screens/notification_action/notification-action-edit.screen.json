@@ -50,7 +50,7 @@
       "z": 3,
       "props": {
         "label": "Action",
-        "placeholder": "Pick an action written for calls",
+        "placeholder": "Pick an action from the Actions page",
         "name": "action",
         "required": true,
         "suggestFrom": "callActionChoices",

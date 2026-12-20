@@ -1,0 +1,56 @@
+{
+  "entity": "call action",
+  "columns": 2,
+  "openIn": "page",
+  "fields": [
+    {
+      "label": "Name",
+      "name": "name",
+      "required": true,
+      "placeholder": "Save courier updates",
+      "validation": { "maxLength": 120 }
+    },
+    {
+      "label": "What it does",
+      "name": "kind",
+      "type": "dropdown",
+      "required": true,
+      "default": "database",
+      "options": [
+        { "id": "database", "name": "Save to a database" }
+      ]
+    },
+    {
+      "label": "Database connection",
+      "name": "connectionInfoId",
+      "type": "dropdown",
+      "required": true,
+      "data": { "source": "function", "function": "databaseConnections" }
+    },
+    {
+      "label": "Table",
+      "name": "tableName",
+      "type": "dropdown",
+      "required": true,
+      "data": { "source": "function", "function": "databaseTables", "dependsOn": ["connectionInfoId"] }
+    },
+    {
+      "label": "Each call",
+      "name": "eachCall",
+      "type": "radio",
+      "required": true,
+      "default": "add",
+      "options": [
+        { "id": "add", "name": "Adds a row" },
+        { "id": "update", "name": "Updates the row with the same key (adds it when there is none)" }
+      ]
+    },
+    {
+      "label": "Key column",
+      "name": "keyColumn",
+      "type": "dropdown",
+      "data": { "source": "function", "function": "databaseColumns", "dependsOn": ["connectionInfoId", "tableName"] }
+    }
+  ],
+  "listColumns": ["name", "kind", "tableName", "eachCall"]
+}

@@ -1,0 +1,42 @@
+{
+  "kind": "xeplr-screen",
+  "version": 1,
+  "id": "call_action_column_list",
+  "name": "Columns",
+  "units": "fraction",
+  "aspect": 1,
+  "width": 800,
+  "nodes": [
+    {
+      "id": "list",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.8,
+      "z": 1,
+      "props": {
+        "title": "Call action columns",
+        "pageSize": 10,
+        "actions": [
+          "new",
+          "edit",
+          "delete"
+        ],
+        "openIn": "popup",
+        "editScreen": "call_action_column_edit",
+        "columns": [
+          {
+            "field": "columnName",
+            "label": "Column"
+          },
+          {
+            "field": "valueFrom",
+            "label": "Value from the call"
+          }
+        ]
+      }
+    }
+  ],
+  "source": "call_action_columns"
+}
