@@ -69,3 +69,6 @@ register({
 
 // The notifier: notifications, their lines, designs and calls (functions/slack.js).
 require('./slack');
+
+// Actions for calls: what a notification's "Run an action" lines run (functions/calls.js).
+require('./calls');

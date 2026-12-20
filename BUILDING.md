@@ -281,6 +281,7 @@ What this app is for, and all of it clicks — in the side rail, not Configure U
 | Where it goes | the notification → **Lines** → + New | a design, who sends it (*Sent by*), a channel (typed, picked from every Slack connection's channels and webhooks), and *only when* |
 | An email on each call | the notification → **Emails** → + New | a text design, *Send to* (addresses, or a `{{value}}` from the call picked from the list), a subject with `{{values}}`, *only when*. Sent through the app's own mail service (`SMTP_*`) |
 | The call handed to another system | the notification → **API calls** → + New | an API connection (settings → **Connections** → API, picked by name), POST/PUT/PATCH, the path, what to send (the call as it came, a text design's words, or both), *only when* |
+| The whole call to an action that decides what to do (e.g. write it to a database) | the notification → **Actions** → + New | an action written for calls, picked by name, *only when*. The action itself is code: a developer registers it in `api/functions/calls.js` with `event: 'call'` and a `label`; it gets `{ data, line, signal, log }` (`data` = the call as it came) and restarts the API |
 | What happened | **Calls** | every call (a run of the notifier's workflow), each line's result, **Send again** |
 
 Code only for what the designer cannot do yet:

@@ -467,3 +467,52 @@ test('one call, several actions: Slack, an email and another system\'s API, each
     return e.status === 422 && /email \{\{customer\.email\}\}, ops@acme\.com/.test(e.message);
   });
 });
+
+test('an action line: the whole call goes to an action of this app\'s, which writes it to a database table', async function(t) {
+  if (skip) return t.skip(skip);
+  var records = factory.stores().records;
+  var fns = factory.stores().functions;
+  var line = { notificationId: notification.id, action: 'Save shipment updates', enabled: true };
+
+  // No action for calls yet: the form says where one is added.
+  await assert.rejects(records.save('notification_action_edit', { values: line }, ADMIN, ACCESS), /no actions for calls yet: a developer adds them in api\/functions\/calls\.js/);
+
+  // The app's action decides: here, one row per call in a table of its own.
+  await knex.schema.createTable('shipment_events_test', function(tb) { tb.increments('id'); tb.string('awb'); tb.string('status'); tb.jsonb('scans'); });
+  t.after(function() { return knex.schema.dropTableIfExists('shipment_events_test'); });
+  var { register } = require('@xeplr/actions');
+  register({ name: 'save-shipment-event', label: 'Save shipment updates', event: 'call', description: 'Keeps each courier update.',
+    execute: async function(ctx) {
+      if (!ctx.data.awb) throw new Error('The call has no AWB');
+      var q = knex('shipment_events_test').insert({ awb: ctx.data.awb, status: ctx.data.current_status, scans: JSON.stringify(ctx.data.scans || []) }).returning('id');
+      if (ctx.signal) ctx.signal.addEventListener('abort', function() { q.cancel && q.cancel(); }, { once: true });
+      var ids = await q.timeout(10000, { cancel: true });
+      return { saved: ids.length };
+    } });
+
+  var offered = await fns.suggest('notification_action_edit', 'action', 'ship', ADMIN, ACCESS);
+  assert.deepEqual(offered.map(function(o) { return [o.value, o.fill.actionName]; }), [['Save shipment updates', 'save-shipment-event']]);
+  await assert.rejects(records.save('notification_action_edit', { values: Object.assign({}, line, { action: 'Nobody' }) }, ADMIN, ACCESS), /No action for calls is called "Nobody"/);
+  var saved = await records.save('notification_action_edit', { values: Object.assign({}, line, { action: ' save shipment updates ', whenField: 'current_status', whenOp: 'neq', whenValue: 'IN TRANSIT' }) }, ADMIN, ACCESS);
+  assert.deepEqual([saved.action, saved.actionName], ['Save shipment updates', 'save-shipment-event']);
+
+  var body = { order_id: 'GA4000', awb: 'AWB-77', current_status: 'DELIVERED', scans: [{ at: '2026-12-20T10:00:00Z', where: 'Pune' }] };
+  var r = await hook(body);
+  assert.equal(r.status, 202, JSON.stringify(r.body));
+  var run = await finished(r.body.dataArray[0].runId);
+  assert.equal(run.status, 'success', JSON.stringify(run.error));
+  assert.deepEqual(await knex('shipment_events_test').select('awb', 'status', 'scans'), [{ awb: 'AWB-77', status: 'DELIVERED', scans: body.scans }]);
+  var list = await fns.rows('call_board', null, { q: 'GA4000' }, ADMIN, ACCESS);
+  assert.match(list.rows[0].linesText, /Action: Save shipment updates ✓/);
+
+  // Only when: an IN TRANSIT call is not written. The action refusing fails its line only.
+  r = await hook({ order_id: 'GA4001', awb: 'AWB-78', current_status: 'IN TRANSIT' });
+  assert.equal((await finished(r.body.dataArray[0].runId)).status, 'success');
+  r = await hook({ order_id: 'GA4002', current_status: 'DELIVERED' });
+  run = await finished(r.body.dataArray[0].runId);
+  assert.equal(run.status, 'failed');
+  list = await fns.rows('call_board', null, { q: 'GA4002' }, ADMIN, ACCESS);
+  assert.equal(list.rows[0].statusText, 'Partly sent', 'the other lines still went');
+  assert.match(list.rows[0].linesText, /Action: Save shipment updates ✗ The call has no AWB/);
+  assert.equal(await knex('shipment_events_test').count('* as n').first().then(function(x) { return Number(x.n); }), 1);
+});
