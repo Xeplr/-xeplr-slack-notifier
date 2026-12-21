@@ -31,6 +31,10 @@
             "label": "Name"
           },
           {
+            "field": "notificationId",
+            "label": "Takes calls from"
+          },
+          {
             "field": "kind",
             "label": "What it does"
           },

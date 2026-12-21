@@ -475,7 +475,7 @@ test('an action line: the whole call goes to an action of this app\'s, which wri
   var line = { notificationId: notification.id, action: 'Save shipment updates', enabled: true };
 
   // No actions yet: the form says where one is made.
-  await assert.rejects(records.save('notification_action_edit', { values: line }, ADMIN, ACCESS), /There are no actions yet: make one on the Actions page/);
+  await assert.rejects(records.save('notification_action_edit', { values: line }, ADMIN, ACCESS), /There are no actions yet: choose ＋ New action to make one/);
 
   // The app's action decides: here, one row per call in a table of its own.
   await knex.schema.createTable('shipment_events_test', function(tb) { tb.increments('id'); tb.string('awb'); tb.string('status'); tb.jsonb('scans'); });
@@ -490,9 +490,11 @@ test('an action line: the whole call goes to an action of this app\'s, which wri
       return { saved: ids.length };
     } });
 
-  var offered = await fns.suggest('notification_action_edit', 'action', 'ship', ADMIN, ACCESS);
-  assert.deepEqual(offered.map(function(o) { return [o.value, o.fill.actionName]; }), [['Save shipment updates', 'save-shipment-event']]);
-  await assert.rejects(records.save('notification_action_edit', { values: Object.assign({}, line, { action: 'Nobody' }) }, ADMIN, ACCESS), /No action is called "Nobody"/);
+  // The Action dropdown lists every action at once; a form published before it still sends the name typed.
+  var choices = await fns.fieldOptions('notification_action_edit', 'actionName', ADMIN, ACCESS);
+  assert.deepEqual(choices, [{ id: 'save-shipment-event', name: 'Save shipment updates — Keeps each courier update.' }]);
+  await assert.rejects(records.save('notification_action_edit', { values: Object.assign({}, line, { action: 'Nobody' }) }, ADMIN, ACCESS), /Choose one of the actions/);
+  await assert.rejects(records.save('notification_action_edit', { values: { notificationId: notification.id, actionName: 'saved:999', enabled: true } }, ADMIN, ACCESS), /Choose one of the actions/);
   var saved = await records.save('notification_action_edit', { values: Object.assign({}, line, { action: ' save shipment updates ', whenField: 'current_status', whenOp: 'neq', whenValue: 'IN TRANSIT' }) }, ADMIN, ACCESS);
   assert.deepEqual([saved.action, saved.actionName], ['Save shipment updates', 'save-shipment-event']);
 
@@ -540,47 +542,74 @@ test('the Actions page: "Save to a database" made in the app — connection, tab
   assert.deepEqual(cols.map(function(c) { return c.id; }), ['id', 'awb', 'status', 'city', 'received_at']);
   await assert.rejects(fns.fieldOptions('call_action_edit', 'tableName', ADMIN, ACCESS, { values: { connectionInfoId: 'nobody' } }), /Choose one of the saved database connections/);
 
-  // Saved: the connection a saved one, a real table, a key when each call updates.
-  var action = { name: '  Save   courier updates ', kind: 'database', connectionInfoId: ops.id, tableName: 'courier_updates_test', eachCall: 'update' };
+  // An action belongs to a notification and takes ITS calls: one comes first.
+  // (The line before this test's — its table is gone — is turned off.)
+  await knex('notification_actions').where({ actionName: 'save-shipment-event' }).update({ enabled: false });
+  var first = await hook({ order_id: 'GA4999', awb: 'AWB-499', current_status: 'BOOKED', scans: [{ where: 'Pune' }] });
+  await finished(first.body.dataArray[0].runId);
+
+  // Saved: its notification, the connection a saved one, a real table, a key when each call updates, an example that is JSON.
+  var action = { name: '  Save   courier updates ', kind: 'database', notificationId: notification.id, connectionInfoId: ops.id, tableName: 'courier_updates_test', eachCall: 'update' };
+  await assert.rejects(records.save('call_action_edit', { values: Object.assign({}, action, { notificationId: null }) }, ADMIN, ACCESS), /Choose the notification whose calls it saves/);
   await assert.rejects(records.save('call_action_edit', { values: Object.assign({}, action, { connectionInfoId: 'nobody' }) }, ADMIN, ACCESS), /Choose one of the saved database connections/);
   await assert.rejects(records.save('call_action_edit', { values: Object.assign({}, action, { tableName: 'nobody_here' }) }, ADMIN, ACCESS), /There is no table "nobody_here" in that database/);
   await assert.rejects(records.save('call_action_edit', { values: action }, ADMIN, ACCESS), /Choose the key column/);
   await assert.rejects(records.save('call_action_edit', { values: Object.assign({}, action, { keyColumn: 'colour' }) }, ADMIN, ACCESS), /no column "colour"/);
+  await assert.rejects(records.save('call_action_edit', { values: Object.assign({}, action, { keyColumn: 'awb', sample: '{ not json' }) }, ADMIN, ACCESS), /The example call must be JSON/);
+  await assert.rejects(records.save('call_action_edit', { values: Object.assign({}, action, { keyColumn: 'awb', sample: '[1, 2]' }) }, ADMIN, ACCESS), /The example call must be JSON — an object/);
   var saved = await records.save('call_action_edit', { values: Object.assign({}, action, { keyColumn: 'awb' }) }, ADMIN, ACCESS);
   assert.equal(saved.name, 'Save courier updates');
+  assert.equal(Number((await knex('call_action_columns').where({ callActionId: String(saved.id) }).count('* as n').first()).n), 0, 'saving fills in no columns by itself');
 
-  // Its columns: filled from the table where a call holds the name; the rest by hand.
+  // Its columns: from ITS notification's latest call, saying which; never one twice; the rest named.
   var filled = await fns.press('call_action_edit', 'fillColumns', { id: saved.id }, ADMIN, ACCESS);
-  assert.match(filled.message, /^Added 1: awb ← awb\. Fill in by hand, or leave out: id, status, city, received_at\.$/);
+  assert.match(filled.message, /^From Shiprocket updates's call at .+: added 1: awb ← awb\. Fill in by hand, or leave out: id, status, city, received_at\.$/);
   var again = await fns.press('call_action_edit', 'fillColumns', { id: saved.id }, ADMIN, ACCESS);
-  assert.match(again.message, /^No column's name is in the calls received so far\./, 'a column given is not added twice');
+  assert.match(again.message, /: no other column's name is in it\. Fill in by hand, or leave out: id, status, city, received_at\.$/, 'a column given is not added twice');
   var colOptions = await fns.fieldOptions('call_action_column_edit', 'columnName', ADMIN, ACCESS, { values: { callActionId: saved.id } });
   assert.deepEqual(colOptions.map(function(c) { return c.id; }), ['id', 'awb', 'status', 'city', 'received_at']);
-  var paths = await fns.suggest('call_action_column_edit', 'valueFrom', 'scans', ADMIN, ACCESS);
-  assert.ok(paths.some(function(p) { return p.value === 'scans.0.where' && p.sub === 'e.g. Pune'; }), JSON.stringify(paths));
-  var when = await fns.suggest('call_action_column_edit', 'valueFrom', 'received', ADMIN, ACCESS);
-  assert.deepEqual(when.map(function(p) { return [p.value, p.label]; }), [['$received', 'When the call came']]);
+  var values = await fns.fieldOptions('call_action_column_edit', 'valueFrom', ADMIN, ACCESS, { values: { callActionId: saved.id } });
+  assert.deepEqual(values.slice(0, 2).map(function(v) { return v.id; }), ['$received', '$newId']);
+  assert.ok(values.some(function(v) { return v.id === 'scans.0.where' && v.name === 'scans.0.where — e.g. Pune'; }), JSON.stringify(values));
+  assert.deepEqual(values.slice(2).map(function(v) { return v.id; }).sort(), ['awb', 'current_status', 'order_id', 'scans.0.where'], 'only what its own call holds');
+  await assert.rejects(records.save('call_action_column_edit', { values: { callActionId: saved.id, columnName: 'awb', valueFrom: 'A new unique id' } }, ADMIN, ACCESS), /The key column cannot take a new id/);
   var column = function(c, f) { return { values: { callActionId: saved.id, columnName: c, valueFrom: f } }; };
   await assert.rejects(records.save('call_action_column_edit', column('AWB', 'awb'), ADMIN, ACCESS), /The column "AWB" is already given/);
   await assert.rejects(records.save('call_action_column_edit', column('status', '  '), ADMIN, ACCESS), /Say which value of the call goes in it/);
   await records.save('call_action_column_edit', column('status', 'current_status'), ADMIN, ACCESS);
   await records.save('call_action_column_edit', column('city', 'scans.0.where'), ADMIN, ACCESS);
-  var received = await records.save('call_action_column_edit', column('received_at', 'When the call came'), ADMIN, ACCESS);
+  var received = await records.save('call_action_column_edit', column('received_at', '$received'), ADMIN, ACCESS);
   assert.equal(received.valueFrom, '$received');
 
-  // Try it with the last call: the row it would make; nothing written.
+  // Try it: the row its call would make, saying which call; nothing written.
   var tried = await fns.press('call_action_edit', 'tryLastCall', { id: saved.id }, ADMIN, ACCESS);
-  assert.match(tried.message, /^With .+: awb = .+ · status = .+ · city = .+ · received_at = .+\. Nothing was written\.$/);
+  assert.match(tried.message, /^With Shiprocket updates's call at .+: awb = AWB-499 · status = BOOKED · city = Pune · received_at = .+\. Nothing was written\.$/);
   assert.equal(Number((await knex('courier_updates_test').count('* as n').first()).n), 0);
 
-  // A notification's action line picks it; each call adds or updates its row.
-  var offered = await fns.suggest('notification_action_edit', 'action', 'courier', ADMIN, ACCESS);
-  assert.deepEqual(offered.map(function(o) { return [o.value, o.fill.actionName, o.sub]; }), [['Save courier updates', 'saved:' + saved.id, 'Save to a database · courier_updates_test']]);
-  var line = await records.save('notification_action_edit', { values: { notificationId: notification.id, action: 'save courier updates', enabled: true } }, ADMIN, ACCESS);
-  assert.equal(line.actionName, 'saved:' + saved.id);
+  // No call yet: it says so, and an example pasted on the action stands in — never another notification's calls.
+  var quiet = await records.save('notification_edit', { values: { name: 'Quiet one', enabled: true } }, ADMIN, ACCESS);
+  var other = await records.save('call_action_edit', { values: { name: 'Quiet saver', kind: 'database', notificationId: quiet.id, connectionInfoId: ops.id, tableName: 'courier_updates_test', eachCall: 'add' } }, ADMIN, ACCESS);
+  var none = await fns.press('call_action_edit', 'fillColumns', { id: other.id }, ADMIN, ACCESS);
+  assert.equal(none.message, 'No call yet: "Quiet one" has not received one. Give the other system its address and let it send one (Calls keeps it), or paste an example call on the action.');
+  assert.match((await fns.press('call_action_edit', 'tryLastCall', { id: other.id }, ADMIN, ACCESS)).message, /^Add the columns first/);
+  var bare = await fns.fieldOptions('call_action_column_edit', 'valueFrom', ADMIN, ACCESS, { values: { callActionId: other.id } });
+  assert.deepEqual(bare.map(function(v) { return v.id; }), ['$received', '$newId'], 'nothing from other notifications\' calls');
+  await records.save('call_action_edit', { id: other.id, values: Object.assign({}, other, { sample: '{ "awb": "AWB-X", "city": "Goa" }' }) }, ADMIN, ACCESS);
+  var pasted = await fns.press('call_action_edit', 'fillColumns', { id: other.id }, ADMIN, ACCESS);
+  assert.match(pasted.message, /^From the example call pasted on the action: added 2: awb ← awb, city ← city\./);
+  assert.match((await fns.press('call_action_edit', 'tryLastCall', { id: other.id }, ADMIN, ACCESS)).message, /^With the example call pasted on the action: awb = AWB-X · city = Goa\. Nothing was written\.$/);
 
-  // The line before this test's (its table is gone) is turned off.
-  await knex('notification_actions').where({ actionName: 'save-shipment-event' }).update({ enabled: false });
+  // A notification's action line offers only the actions that take ITS calls.
+  var choices = await fns.fieldOptions('notification_action_edit', 'actionName', ADMIN, ACCESS, { values: { notificationId: notification.id } });
+  assert.deepEqual(choices.map(function(c) { return [c.id, c.name]; }), [['saved:' + saved.id, 'Save courier updates — Save to a database · courier_updates_test'], ['save-shipment-event', 'Save shipment updates — Keeps each courier update.']]);
+  var quietChoices = await fns.fieldOptions('notification_action_edit', 'actionName', ADMIN, ACCESS, { values: { notificationId: quiet.id } });
+  assert.deepEqual(quietChoices.map(function(c) { return c.id; }), ['saved:' + other.id, 'save-shipment-event']);
+  await assert.rejects(records.save('notification_action_edit', { values: { notificationId: quiet.id, actionName: 'saved:' + saved.id, enabled: true } }, ADMIN, ACCESS), /Choose one of the actions/);
+  await records.remove('call_action_edit', other.id, ADMIN, ACCESS);
+  await records.remove('notification_edit', quiet.id, ADMIN, ACCESS);
+  var line = await records.save('notification_action_edit', { values: { notificationId: notification.id, actionName: 'saved:' + saved.id, enabled: true } }, ADMIN, ACCESS);
+  assert.deepEqual([line.action, line.actionName], ['Save courier updates', 'saved:' + saved.id]);
+
   var r = await hook({ order_id: 'GA5000', awb: 'AWB-500', current_status: 'BOOKED', scans: [{ where: 'Pune' }] });
   var run = await finished(r.body.dataArray[0].runId);
   assert.equal(run.status, 'success', JSON.stringify(run.error));
@@ -592,6 +621,46 @@ test('the Actions page: "Save to a database" made in the app — connection, tab
   var list = await fns.rows('call_board', null, { q: 'GA5000' }, ADMIN, ACCESS);
   assert.match(list.rows[0].linesText, /Action: Save courier updates ✓/);
 
+  // An action made before actions belonged to a notification gets, at start, the one whose line runs it.
+  await knex('call_actions').where({ id: saved.id }).update({ notificationId: null });
+  await require('../lib/notifier').start();
+  assert.equal(String((await knex('call_actions').where({ id: saved.id }).first()).notificationId), String(notification.id));
+
   // While a notification runs it, it cannot be deleted.
   await assert.rejects(records.remove('call_action_edit', saved.id, ADMIN, ACCESS), /Runs on "Shiprocket updates" — take it off the notification first/);
+});
+
+test('Home: each notification with what its lines do, its last call, and what needs looking at', async function(t) {
+  if (skip) return t.skip(skip);
+  var records = factory.stores().records;
+  var fns = factory.stores().functions;
+  var empty = await records.save('notification_edit', { values: { name: 'Nothing yet', enabled: true } }, ADMIN, ACCESS);
+  var off = await records.save('notification_edit', { values: { name: 'Switched off', enabled: false } }, ADMIN, ACCESS);
+  var home = await fns.rows('home_board', 'notifications', {}, ADMIN, ACCESS);
+  var by = {};
+  home.rows.forEach(function(r) { by[r.name] = r; });
+
+  var ship = by['Shiprocket updates'];
+  assert.ok(ship, JSON.stringify(home.rows.map(function(r) { return r.name; })));
+  assert.match(ship.linesText, /Slack → #shipments/);
+  assert.match(ship.linesText, /Email → /);
+  assert.match(ship.linesText, /Action → Save courier updates/);
+  assert.match(ship.linesText, /Action → Save shipment updates \(off\)/, 'a line turned off says so');
+  assert.match(ship.lastText, /\d+ today$/, 'its last call, and how many came today');
+  assert.deepEqual([ship.statusText, ship.tone, ship.link], ['Working', 'success', '/notifications/' + notification.id]);
+  assert.equal(home.rows[0].name, 'Shiprocket updates', 'the one called last comes first');
+
+  assert.deepEqual([by['Nothing yet'].statusText, by['Nothing yet'].tone, by['Nothing yet'].lastText], ['No lines yet', 'warning', 'No calls yet']);
+  assert.equal(by['Nothing yet'].linesText, 'No lines yet: open it and add one');
+  assert.deepEqual([by['Switched off'].statusText, by['Switched off'].tone], ['Off', 'muted']);
+
+  // A line whose design is gone is named; searching narrows the list.
+  var line = await records.save('notification_line_edit', { values: { notificationId: empty.id, designId: 'gone-design', channel: '#ops', sender: 'slack', enabled: true } }, ADMIN, ACCESS).catch(function(e) { return { failed: e.message }; });
+  if (!line.failed) {
+    var again = await fns.rows('home_board', 'notifications', { q: 'nothing' }, ADMIN, ACCESS);
+    assert.deepEqual(again.rows.map(function(r) { return r.name; }), ['Nothing yet']);
+    assert.deepEqual([again.rows[0].statusText, again.rows[0].tone], ['Look: a Slack line\'s design was deleted', 'danger']);
+  }
+  await records.remove('notification_edit', empty.id, ADMIN, ACCESS).catch(function() {});
+  await records.remove('notification_edit', off.id, ADMIN, ACCESS).catch(function() {});
 });

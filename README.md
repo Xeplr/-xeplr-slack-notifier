@@ -42,24 +42,31 @@ The app itself holds the forms (`api/screens/`), the menus, and
 
 ### Set it up
 
-**Home** shows the three things a notification needs, in order: where messages
-go (Slack), what they say (designs) and when they are sent (notifications).
-Each tile says what is saved already, has a "＋ New" for each kind, and the
-first one with nothing yet is marked as the next to do.
+**Home** lists **your notifications** — as many as you make — each with what
+its lines do ("Slack → #ops · Shipment update · Action → Save orders"), its
+last call and how many came today, and what needs looking at (no lines yet, a
+design or action deleted, the last call failed); a row opens it. Under it,
+**the steps of making one**: where it goes (connections), what it says
+(designs), what to save (actions, if calls should be kept), the notification,
+and trying it. Each step says what you already have — shared by every
+notification — and has "＋ New" ways to make one; the first with nothing yet
+is marked as the next to do.
 
 You never have to leave a form to make what it needs. In a line, the
 **Design** dropdown has **＋ New text design** and **＋ New Slack design**,
 which open the designer in a popup. **Post to** has **＋ New webhook** and
-**＋ New bot**, which open the Slack connection form. What you save there is
-picked in the line.
+**＋ New bot**, which open the Slack connection form. An action line's
+**Action** dropdown lists the actions that take this notification's calls and
+has **＋ New action**, which opens the Actions form for this notification. What
+you save there is picked in the line.
 
 1. **Make a Slack app** at api.slack.com/apps → *From scratch*. Under **OAuth & Permissions** give the bot `chat:write`, `chat:write.public`, `channels:read` and `groups:read`, then **Install to Workspace** and copy the *Bot User OAuth Token*.
 2. **Settings → Connections → New → Slack**: paste the token; **Test** says which workspace and bot it is. (Or choose *Incoming webhook* and paste its address: it posts into its one channel, no app permissions needed.)
 3. **Designs → + New** (a text message, or a Slack one): paste what the sender posts as the sample (or wait for its first call and pick it under *Use a call a sender made…*), add blocks, **Save**, **Send a test** to a channel.
 4. **Notifications → + New**: a name, **Save**. Open it: *Where senders post* has the address and the API key; press **New secret** (beside Save) and copy the secret it shows.
 5. On the notification, **Lines → + New**: the design, who sends it, where it posts (**Post to**: type part of a channel's or webhook's name and pick it), and *only when* if it should not go every time.
-6. To save calls to a database: **Actions** (the rail) → **+ New** → a name, the **Database connection** (saved in Settings → Connections), the **Table** (the connection's tables, offered once it is chosen), **Each call** adds a row or updates the row with the same **Key column**; Save; then the columns — **Fill columns from the table** adds each column whose name a call holds, **+ New** adds the rest (a column ← a value from the call); **Try it with the last call** shows the row it would make, writing nothing. The table must exist: the action writes only its columns.
-7. Also, or instead: **Emails → + New** (a text design, who it goes to, a subject) **API calls → + New** (an API connection, the path, what to send) and **Actions → + New** (an action from the Actions page, or one written for calls). Every line of every kind runs on each call, each only when it holds.
+6. To save calls to a database — once the notification has had its first call (Calls keeps it): on the notification, **Actions → + New**, then **＋ New action** in the **Action** dropdown (or **Actions** in the rail → **+ New**, choosing **Takes calls from**). A name, the **Database connection** (saved in Settings → Connections), the **Table** (the connection's tables, offered once it is chosen), **Each call** adds a row or updates the row with the same **Key column**; Save. Then the columns: **Fill columns from the table** adds each column whose name the call holds, **+ New** adds the rest — **Value from the call** lists only what this notification's latest call holds, plus *When the call came* and *A new unique id* (for an id the table does not make itself, as an app's own code often does; written only when a row is added). **Try it with the last call** shows the row that call would make, writing nothing. Every message says which call it used. **No call yet?** The form says so; paste an example of what the other system sends into **Example call** (its documentation usually shows one) — it stands in until a real call comes, and is never mixed with other notifications' calls. A call that came before the columns were set is on Calls: **Send again** once they are. The table must exist: the action writes only its columns.
+7. Also, or instead: **Emails → + New** (a text design, who it goes to, a subject) **API calls → + New** (an API connection, the path, what to send) and **Actions → + New** (pick an action in the **Action** dropdown, or **＋ New action** to make one there). Every line of every kind runs on each call, each only when it holds.
 8. Give the sender the address, the key and the secret. Each call is on **Calls**, with what each line did.
 
 A private channel needs the bot invited first (`/invite @your-bot`); a public one does not.
@@ -209,7 +216,7 @@ Every one of these checks the same sign-in token, so one login covers them all.
 
 - **Sign-in** — login, register, password reset, profile, and the admin screens for users, roles and permissions (`@xeplr/auth`, `@xeplr/ui-account`).
 - **The notifier** — Notifications, Designs and Calls in the side rail (above). The forms are screens; the designers are `@xeplr/ui-factory`'s (`TextDesignerPage`, `SlackDesignerPage`); the Calls and Designs lists are function-fed lists named in `api/functions/slack.js` (the libraries' `runsList` and `designFunctions`); sending is the notifier's one workflow (`api/lib/notifier.js`), its step `notify`.
-- **Home** — three tiles, Slack, designs and notifications: a screen (`home_board`) whose tiles are filled in by `ui/src/pages/Home.jsx`.
+- **Home** — a screen (`home_board`): the list "Your notifications" (`api/functions/home.js` `homeNotifications`, a row opens the notification) and the five steps as tiles filled in by `ui/src/pages/Home.jsx`.
 - **App settings** — in the settings menu, for Super Admin: every setting the install runs with (its env file), changed in place; the app restarts into the change, and every change is recorded (`@xeplr/setup`, `@xeplr/ui-setup`). Before the first setup the API serves a setup page instead — see Production.
 - **Connections** — in the settings menu, for admins: the systems this app reads from and writes to — a Google Sheet (upload the Google key file; it says which address to share each sheet with), a Shopify store, a database, another system's API, an S3 bucket. "Add a connection" asks *what* first, then only that type's fields; passwords and keys are stored encrypted and never shown again. A flow step or a job names a saved connection and gets its login only while it runs (`@xeplr/connections`, `@xeplr/ui-connections`).
 - **Theme** — in the settings menu, for everyone: Dark, Medium, Forest, Ocean, Light, Bright, Sand or Slate, each person's own choice, remembered on that browser (`@xeplr/ui-account`). This app's own styles (`ui/src/index.css`) read the theme's `--xeplr-*` colours, never fixed ones.

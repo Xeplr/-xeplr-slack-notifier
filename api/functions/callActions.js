@@ -3,16 +3,21 @@
 // screens name, by event:
 //
 //   screen                    names                        event          does
-//   call_action_edit          callActionBeforeSave         beforeSave     the connection is a saved database one, a table chosen, a key when each call updates
+//   call_action_edit          callActionBeforeSave         beforeSave     the notification whose calls it takes, a saved database connection, a table, a key when each call updates, an example call that is JSON
 //                             callActionBeforeDelete       beforeDelete   refused while a notification runs it
 //                             databaseConnections          fieldOptions   the saved database connections (@xeplr/connections)
 //                             databaseTables               fieldOptions   the chosen connection's tables (dependsOn connectionInfoId)
 //                             databaseColumns              fieldOptions   the chosen table's columns (dependsOn connectionInfoId, tableName)
-//                             fillCallActionColumns        button         a column for each one of the table's whose name a call holds
-//                             tryCallAction                button         the row the last call would make — nothing written
+//                             fillCallActionColumns        button         a column for each one of the table's whose name the call holds
+//                             tryCallAction                button         the row the call would make — nothing written
 //   call_action_column_edit   callActionColumnBeforeSave   beforeSave     a column of the table, once; a value from the call
 //                             callActionColumns            fieldOptions   the action's table's columns (dependsOn callActionId)
-//                             callValuePaths               suggest        values senders posted (scans.0.at), and "When the call came"
+//                             callValueChoices             fieldOptions   the call's values (dependsOn callActionId), "When the call came", "A new unique id"
+//
+// WHERE AN ACTION'S VALUES COME FROM — one place only: the latest call of
+// the notification it belongs to (notificationId), or, until one comes, the
+// example call pasted on it (sample). Never another notification's calls,
+// never a guess: with neither, the form says there is no call yet (callOf).
 //
 // Sending is @xeplr/actions' `database` sender: lib/notifier.js turns a
 // notification's action line that picked one of these ("saved:<id>") into
@@ -29,6 +34,31 @@ var notifier = require('../lib/notifier');
 var database = builtins.notifyDatabase;
 var TYPES = ['database'];
 var EACH = ['add', 'update'];
+var MAX_SAMPLE = 65536;
+
+/** A pasted example call: the object it is, or null (blank, not JSON, not an object). */
+function sampleOf(text) {
+  if (!text || !String(text).trim()) return null;
+  try {
+    var v = JSON.parse(String(text));
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  } catch (e) { return null; }
+}
+
+/** The call an action's values come from: { payload, from } — its notification's latest, else its example; null: neither. */
+async function callOf(a) {
+  var real = a && a.notificationId ? await notifier.lastCallOf(a.notificationId) : null;
+  if (real) return { payload: real.payload, from: real.label };
+  var pasted = sampleOf(a && a.sample);
+  return pasted ? { payload: pasted, from: 'the example call pasted on the action' } : null;
+}
+
+/** What to say when an action has no call to take values from. */
+async function noCall(a, user) {
+  if (!a || !a.notificationId) return 'Choose the notification whose calls it takes, and save.';
+  var n = await factory.table('notifications', { user: user }).where({ id: String(a.notificationId) }).first();
+  return 'No call yet: "' + ((n && n.name) || 'its notification') + '" has not received one. Give the other system its address and let it send one (Calls keeps it), or paste an example call on the action.';
+}
 
 /** A saved database connection of this company, opened: { dbType, connection }. Refuses one that is not. */
 async function openConnection(ctx, id) {
@@ -44,7 +74,7 @@ async function columnsOf(ctx, connectionInfoId, table) {
 
 /** "status ← current_status" — a column and where its value comes from, as a person reads it. */
 function fromText(c) {
-  return c.columnName + ' ← ' + (c.valueFrom === database.RECEIVED ? 'when the call came' : c.valueFrom);
+  return c.columnName + ' ← ' + (c.valueFrom === database.RECEIVED ? 'when the call came' : c.valueFrom === database.NEW_ID ? 'a new unique id' : c.valueFrom);
 }
 
 /** The same name, ignoring case and _ - spaces: "AWB_no" ~ "awbNo". */
@@ -85,11 +115,18 @@ register({
 register({
   name: 'callActionBeforeSave',
   event: 'beforeSave',
-  description: 'A name; a saved database connection and one of its tables; a key column when each call updates the row with the same key.',
+  description: 'A name; the notification whose calls it takes; a saved database connection and one of its tables; a key column when each call updates the row with the same key; an example call, if given, that is a JSON object.',
   execute: async function(ctx) {
     var v = Object.assign({}, ctx.values);
     v.name = String(v.name || '').replace(/\s+/g, ' ').trim();
     if (!v.name) ctx.reject('Give the action a name', { field: 'name' });
+    var n = v.notificationId ? await factory.table('notifications', { user: ctx.user }).where({ id: String(v.notificationId) }).first() : null;
+    if (!n) ctx.reject('Choose the notification whose calls it saves', { field: 'notificationId' });
+    v.sample = String(v.sample || '').trim() || null;
+    if (v.sample) {
+      if (v.sample.length > MAX_SAMPLE) ctx.reject('The example call is too long: at most ' + MAX_SAMPLE + ' characters', { field: 'sample' });
+      if (!sampleOf(v.sample)) ctx.reject('The example call must be JSON — an object, as the other system sends it: { "order_id": "…", … }', { field: 'sample' });
+    }
     v.kind = 'database';
     var target = await openConnection(ctx, v.connectionInfoId);
     v.tableName = String(v.tableName || '').trim();
@@ -118,34 +155,49 @@ register({
   }
 });
 
+/**
+ * A column for each of the table's columns whose name THE action's call holds
+ * (awb ← awb, or shipment.awb) and the action has not got yet; null when it
+ * has no call (callOf). `table(name)` is
+ * where the action's columns are read and written (a button's db, or
+ * factory.table). → { added: [{ columnName, valueFrom }], left: [names] }.
+ */
+async function fillColumns(ctx, a, table) {
+  var call = await callOf(a);
+  if (!call) return null;
+  var columns = await columnsOf(ctx, a.connectionInfoId, a.tableName);
+  var have = await table('call_action_columns').where({ callActionId: String(a.id) }).select('columnName');
+  var taken = new Set(have.map(function(c) { return key(c.columnName); }));
+  var paths = await notifier.callPaths(call.payload);
+  // A call's value whose last part names the column: "awb", "shipment.awb".
+  var byName = new Map();
+  paths.forEach(function(value, path) {
+    var last = key(path.split('.').pop());
+    if (!byName.has(last)) byName.set(last, path);
+  });
+  var added = [], left = [];
+  columns.forEach(function(c) {
+    if (taken.has(key(c.name))) return;
+    var from = byName.get(key(c.name));
+    if (from) added.push({ callActionId: String(a.id), columnName: c.name, valueFrom: from });
+    else left.push(c.name);
+  });
+  if (added.length) await table('call_action_columns').insert(added);
+  return { added: added, left: left, from: call.from };
+}
+
 register({
   name: 'fillCallActionColumns',
   event: 'button',
-  description: 'Adds a column for each of the table\'s columns whose name a call holds (awb ← awb), and says which ones are left to fill in by hand.',
+  description: 'Adds a column for each of the table\'s columns whose name the action\'s call holds (awb ← awb) — its notification\'s latest call, else its example — and says which are left to fill in by hand.',
   inputSchema: [],
   execute: async function(args) {
     var s = args.system;
-    var a = s.record || {};
-    var columns = await columnsOf(s, a.connectionInfoId, a.tableName);
-    var have = await s.db('call_action_columns').where({ callActionId: String(s.id) }).select('columnName');
-    var taken = new Set(have.map(function(c) { return key(c.columnName); }));
-    var paths = await notifier.postedPaths({ items: true });
-    // A call's value whose last part names the column: "awb", "shipment.awb".
-    var byName = new Map();
-    paths.forEach(function(value, path) {
-      var last = key(path.split('.').pop());
-      if (!byName.has(last)) byName.set(last, path);
-    });
-    var added = [], left = [];
-    columns.forEach(function(c) {
-      if (taken.has(key(c.name))) return;
-      var from = byName.get(key(c.name));
-      if (from) added.push({ callActionId: String(s.id), columnName: c.name, valueFrom: from });
-      else left.push(c.name);
-    });
-    if (added.length) await s.db('call_action_columns').insert(added);
-    var said = added.length ? 'Added ' + added.length + ': ' + added.map(fromText).join(', ') + '.' : 'No column\'s name is in the calls received so far.';
-    if (left.length) said += ' Fill in by hand, or leave out: ' + left.join(', ') + '.';
+    var a = Object.assign({}, s.record || {}, { id: s.id });
+    var got = await fillColumns(s, a, function(name) { return s.db(name); });
+    if (!got) return { message: await noCall(a, s.user) };
+    var said = 'From ' + got.from + ': ' + (got.added.length ? 'added ' + got.added.length + ': ' + got.added.map(fromText).join(', ') + '.' : 'no other column\'s name is in it.');
+    if (got.left.length) said += ' Fill in by hand, or leave out: ' + got.left.join(', ') + '.';
     return { message: said };
   }
 });
@@ -153,23 +205,24 @@ register({
 register({
   name: 'tryCallAction',
   event: 'button',
-  description: 'Shows the row the last call would make, column by column. Nothing is written.',
+  description: 'Shows the row the action\'s call would make (its notification\'s latest, else its example), column by column. Nothing is written.',
   inputSchema: [],
   execute: async function(args) {
     var s = args.system;
     var a = await notifier.savedAction(s.id);
     if (!a) return { message: 'Save the action first.' };
     if (!a.columns.length) return { message: 'Add the columns first: each takes a value from the call.' };
-    var calls = await notifier.recentCalls(1);
-    if (!calls.length) return { message: 'No call has come yet. Send one to a notification\'s address, then try again.' };
+    var call = await callOf(a);
+    if (!call) return { message: await noCall(a, s.user) };
     var m = await import('@xeplr/ui-factory/model');
     var mapping = database.mappingOf(a.columns.map(function(c) { return { column: c.columnName, from: c.valueFrom }; }));
-    var row = database.rowOf(m, mapping, calls[0].payload || {}, new Date());
+    var row = database.rowOf(m, mapping, call.payload || {}, new Date());
     var parts = mapping.map(function(c) {
       var v = row[c.column];
+      if (c.from === database.NEW_ID) return c.column + ' = (a new id, when the row is added)';
       return c.column + ' = ' + (v === null || v === undefined ? '(blank)' : String(v).slice(0, 80));
     });
-    var said = 'With ' + calls[0].label + ': ' + parts.join(' · ') + '.';
+    var said = 'With ' + call.from + ': ' + parts.join(' · ') + '.';
     if (a.eachCall === 'update') {
       var keyCol = mapping.filter(function(c) { return c.column.toLowerCase() === String(a.keyColumn || '').toLowerCase(); })[0];
       if (!keyCol) said += ' The key column "' + a.keyColumn + '" needs a value from the call: add it to the columns.';
@@ -193,30 +246,49 @@ register({
 });
 
 register({
-  name: 'callValuePaths',
-  event: 'suggest',
-  description: 'Values senders posted — a list\'s first item as scans.0.at — and the time the call came.',
+  name: 'callValueChoices',
+  event: 'fieldOptions',
+  description: 'What a column can take: the values of the action\'s call (its notification\'s latest, else its example; a list\'s first item as scans.0.at), when the call came, or a new unique id. A value already given that this call lacks stays listed, marked.',
   execute: async function(ctx) {
-    var want = String(ctx.query.q || '').toLowerCase();
-    var out = [{ value: database.RECEIVED, label: 'When the call came', sub: 'the time this app got the call' }];
-    (await notifier.postedPaths({ items: true })).forEach(function(value, path) {
-      out.push({ value: path, label: path, sub: value === undefined || value === null ? '' : 'e.g. ' + String(value).slice(0, 60) });
+    var out = [
+      { id: database.RECEIVED, name: 'When the call came' },
+      { id: database.NEW_ID, name: 'A new unique id — for an id the table does not make itself' }
+    ];
+    var a = await ctx.db('call_actions').where({ id: String(ctx.values.callActionId || '') }).first();
+    if (!a) return out;
+    var call = await callOf(a);
+    var paths = call ? await notifier.callPaths(call.payload) : new Map();
+    paths.forEach(function(value, path) {
+      var e = value === undefined || value === null || typeof value === 'object' ? '' : String(value);
+      out.push({ id: path, name: path + (e ? ' — e.g. ' + e.slice(0, 60) : '') });
     });
-    return out.filter(function(o) { return !want || o.value.toLowerCase().indexOf(want) !== -1 || o.label.toLowerCase().indexOf(want) !== -1; }).slice(0, 20);
+    var given = await ctx.db('call_action_columns').where({ callActionId: String(a.id) }).select('valueFrom');
+    given.forEach(function(g) {
+      if (g.valueFrom && !out.some(function(o) { return o.id === g.valueFrom; })) out.push({ id: g.valueFrom, name: g.valueFrom + ' — not in ' + (call ? 'this call' : 'any call yet') });
+    });
+    return out;
   }
 });
 
 register({
   name: 'callActionColumnBeforeSave',
   event: 'beforeSave',
-  description: 'A column of the action\'s table, given once; a value from the call (a path, or when the call came).',
+  description: 'A column of the action\'s table, given once; a value from the call (a path, when the call came, or a new unique id — never for the key an update finds its row by).',
   execute: async function(ctx) {
     var v = Object.assign({}, ctx.values);
     v.columnName = String(v.columnName || '').trim();
     if (!v.columnName) ctx.reject('Choose the column', { field: 'columnName' });
     v.valueFrom = String(v.valueFrom || '').trim();
-    if (!v.valueFrom || v.valueFrom.toLowerCase() === 'when the call came') v.valueFrom = v.valueFrom ? database.RECEIVED : '';
+    var said = v.valueFrom.toLowerCase();
+    if (said === 'when the call came') v.valueFrom = database.RECEIVED;
+    if (said === 'a new unique id') v.valueFrom = database.NEW_ID;
     if (!v.valueFrom) ctx.reject('Say which value of the call goes in it', { field: 'valueFrom' });
+    if (v.valueFrom === database.NEW_ID) {
+      var a = await factory.table('call_actions', { user: ctx.user }).where({ id: String(v.callActionId || '') }).first();
+      if (a && a.eachCall === 'update' && String(a.keyColumn || '').toLowerCase() === v.columnName.toLowerCase()) {
+        ctx.reject('The key column cannot take a new id: no call would find its row again. Give it a value from the call', { field: 'valueFrom' });
+      }
+    }
     var same = await ctx.db().where({ callActionId: String(v.callActionId || '') }).select('id', 'columnName');
     if (same.some(function(c) { return c.id !== ctx.id && c.columnName.toLowerCase() === v.columnName.toLowerCase(); })) {
       ctx.reject('The column "' + v.columnName + '" is already given', { field: 'columnName' });

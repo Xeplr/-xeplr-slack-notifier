@@ -186,6 +186,16 @@ async function start() {
   if (await hasTable(knex, 'notification_lines') && await knex.schema.hasColumn('notification_lines', 'sender')) {
     await knex('notification_lines').whereNull('sender').update({ sender: 'slack' });
   }
+  // Actions made before they belonged to a notification: the notification
+  // whose line runs them (the first such line). One no line runs stays
+  // without, and its form asks which.
+  if (await hasTable(knex, 'call_actions') && await knex.schema.hasColumn('call_actions', 'notificationId') && await hasTable(knex, 'notification_actions')) {
+    var loose = await knex('call_actions').whereNull('notificationId').select('id');
+    for (var i = 0; i < loose.length; i++) {
+      var line = await knex('notification_actions').where({ actionName: SAVED + loose[i].id, isActive: true }).orderBy('recordCreatedDate').first();
+      if (line) await knex('call_actions').where({ id: loose[i].id }).update({ notificationId: line.notificationId });
+    }
+  }
   engine.registerHookSource(hookSource);
 }
 
@@ -209,6 +219,47 @@ async function recentCalls(limit) {
 }
 
 /**
+ * One notification's latest call: { payload, at, label } — what its sender
+ * really posted, the only place an action's values may come from (or null:
+ * none has come yet).
+ */
+async function lastCallOf(notificationId) {
+  if (!notificationId) return null;
+  var w = await engine.db.model('Workflow').unscopedQuery().where({ key: KEY, isActive: true }).first();
+  if (!w) return null;
+  var r = await engine.db.model('WorkflowRun').query().where({ workflowId: w.id })
+    .whereRaw("\"triggerData\"->>'kind' = 'hook'")
+    .whereRaw("\"triggerData\"->'data'->>'notificationId' = ?", [String(notificationId)])
+    .orderBy('startedAt', 'desc').first().timeout(10000, { cancel: true });
+  if (!r) return null;
+  var t = r.triggerData || {};
+  return { payload: t.body || {}, at: r.startedAt, label: ((t.data && t.data.notificationName) || 'Call') + '\'s call at ' + when(r.startedAt) };
+}
+
+/**
+ * Each notification's latest call: Map notificationId → { at, status, today }
+ * (status of the latest run; today = how many came since midnight here).
+ * One query over the runs, grouped, limited in time in the database.
+ */
+async function lastCalls() {
+  var w = await engine.db.model('Workflow').unscopedQuery().where({ key: KEY, isActive: true }).first();
+  if (!w) return new Map();
+  var q = engine.db.model('WorkflowRun').query();
+  var knex = engine.db.conn();
+  var raw = function(sql, bindings) { return knex.raw(sql, bindings || []); };
+  var nid = "\"triggerData\"->'data'->>'notificationId'";
+  var rows = await q.where({ workflowId: w.id }).whereRaw("\"triggerData\"->>'kind' = 'hook'")
+    .select(raw(nid + ' AS nid'), raw('MAX("startedAt") AS last'),
+      // Today is the app's own day (TIME_ZONE), worked out by Postgres.
+      raw('COUNT(*) FILTER (WHERE "startedAt" >= date_trunc(\'day\', now() AT TIME ZONE ?) AT TIME ZONE ?) AS today', [TIME_ZONE, TIME_ZONE]),
+      raw('(ARRAY_AGG(status ORDER BY "startedAt" DESC))[1] AS status'))
+    .groupByRaw(nid).timeout(10000, { cancel: true });
+  var out = new Map();
+  rows.forEach(function(r) { if (r.nid) out.set(String(r.nid), { at: r.last, status: r.status, today: Number(r.today) || 0 }); });
+  return out;
+}
+
+/**
  * Every value senders posted — recent calls and the designs' samples: Map
  * path → an example value. `items: true` also gives a list's first item's
  * values as paths (`scans.0.at`) — what a column of a saved row can take.
@@ -217,14 +268,7 @@ async function postedPaths(opts) {
   var items = Boolean(opts && opts.items);
   var m = await import('@xeplr/ui-factory/model');
   var seen = new Map();
-  function take(payload) {
-    if (!payload || typeof payload !== 'object') return;
-    m.samplePaths(payload).forEach(function(p) {
-      if (p.list) return;
-      var path = items && p.of ? p.of + '.0.' + p.path.replace(/^item\./, '') : p.path;
-      if (!seen.has(path)) seen.set(path, p.value);
-    });
-  }
+  function take(payload) { pathsInto(m, payload, items, seen); }
   (await recentCalls(20)).forEach(function(c) { take(c.payload); });
   var designs = factory.designs();
   var kinds = ['text', 'slack'];
@@ -233,6 +277,22 @@ async function postedPaths(opts) {
     for (var i = 0; i < all.length; i++) take(((await designs.get(kinds[k], all[i].id)).document || {}).sample);
   }
   return seen;
+}
+
+/** A call's paths into `seen` (Map path → an example value); `items`: a list's first item as scans.0.at. */
+function pathsInto(m, payload, items, seen) {
+  if (!payload || typeof payload !== 'object') return seen;
+  m.samplePaths(payload).forEach(function(p) {
+    if (p.list) return;
+    var path = items && p.of ? p.of + '.0.' + p.path.replace(/^item\./, '') : p.path;
+    if (!seen.has(path)) seen.set(path, p.value);
+  });
+  return seen;
+}
+
+/** ONE call's values as paths (a list's first item as scans.0.at): Map path → its value. */
+async function callPaths(payload) {
+  return pathsInto(await import('@xeplr/ui-factory/model'), payload, true, new Map());
 }
 
 /** The notification lines that send with a design: "Shipping → #ops". */
@@ -261,4 +321,4 @@ function when(at) {
   return new Intl.DateTimeFormat('en-IN', { timeZone: TIME_ZONE, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
 }
 
-module.exports = { KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, postedPaths: postedPaths, savedAction: savedAction, SAVED: SAVED, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };
+module.exports = { KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, lastCalls: lastCalls, lastCallOf: lastCallOf, callPaths: callPaths, postedPaths: postedPaths, savedAction: savedAction, SAVED: SAVED, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };
