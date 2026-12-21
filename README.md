@@ -87,7 +87,27 @@ curl -X POST https://<your app>/api/workflow/public/hooks/<hook id> \
 | `404` | no notification has this address |
 | `401` | the API key or the secret is missing or wrong (the answer does not say which) |
 | `403` | the notification is turned off |
-| `400` | the body is not a JSON object |
+| `400` | the body is not a JSON object, or an id in the address is not allowed |
+
+**Saying which app, company or channel a call is for.** One notifier can serve
+many apps, companies or channels: the address carries up to four ids,
+**mtId1–mtId4**, as parts of its path or in its query (both work, together
+too):
+
+```sh
+…/public/hooks/<hook id>/acme/store-7          # mtId1 = acme, mtId2 = store-7
+…/public/hooks/<hook id>?mtId1=acme&mtId2=store-7
+```
+
+They sit beside the call's own values under those names: `{{mtId1}}` in a
+design, *only when mtId2 is store-7*, an email's subject, an API call's path, an
+action's column (*Value from the call* lists them, "from the address"). The
+address wins over a field of the same name in the JSON. An API call line that
+sends the call *as received* sends the JSON alone. They are values for you to
+use, not who the call belongs to: the call still runs as the notification's
+own, and anyone with its key and secret may send any. Each is letters, digits
+and `_ . : @ -`, at most 100; more than four parts is a 404. Send again keeps
+them.
 
 Slack's "slow down" is waited out as Slack asks (up to 30 s), and a Slack that
 does not answer is tried again after 1, 2 and 4 seconds. Whatever still fails

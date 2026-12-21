@@ -18,7 +18,7 @@
     "test": "node --test --test-timeout=60000 test/*.test.js"
   },
   "dependencies": {
-    "@xeplr/actions": "^2.26.0",
+    "@xeplr/actions": "^2.27.0",
     "@xeplr/auth": "^1.5.3",
     "@xeplr/base-apis": "^3.3.0",
     "@xeplr/connections": "^0.5.0",
@@ -28,8 +28,8 @@
     "@xeplr/setup": "^0.2.0",
     "@xeplr/ui-factory": "^1.47.0",
     "@xeplr/utils": "^2.3.0",
-    "@xeplr/workflow-api": "^3.3.0",
-    "@xeplr/workflow-engine": "^5.6.0",
+    "@xeplr/workflow-api": "^3.4.0",
+    "@xeplr/workflow-engine": "^5.7.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.0",
     "multer": "^2.0.2",

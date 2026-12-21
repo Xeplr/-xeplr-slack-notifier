@@ -33,7 +33,9 @@ var WORKFLOW = {
     stepKey: 'send',
     name: 'Send',
     actionName: 'notify',
-    values: { data: '{trigger.body}', lines: '{trigger.data.lines}' }
+    // mt: the ids the address carried (mtId1–mtId4, workflow-engine 5.7) —
+    // read beside the call's values as mtId1…mtId4 (@xeplr/actions notify).
+    values: { data: '{trigger.body}', lines: '{trigger.data.lines}', mt: '{trigger.mt}' }
   }]
 };
 
@@ -199,6 +201,17 @@ async function start() {
   engine.registerHookSource(hookSource);
 }
 
+/**
+ * What a call holds as the lines read it: what was posted, with the ids its
+ * address carried (mtId1–mtId4) beside it — the address wins, as in
+ * @xeplr/actions notify. The designer's samples, an action's values.
+ */
+function withAddressIds(body, mt) {
+  var out = Object.assign({}, body || {});
+  if (mt && typeof mt === 'object') Object.keys(mt).forEach(function(k) { if (/^mtId[1-4]$/.test(k)) out[k] = mt[k]; });
+  return out;
+}
+
 /** Where senders post, as people reach this app (the UI's address passes /api through). */
 function hookAddress(hookId) {
   var origin = '';
@@ -214,13 +227,13 @@ async function recentCalls(limit) {
     .whereRaw("\"triggerData\"->>'kind' = 'hook'").orderBy('startedAt', 'desc').limit(Math.min(Number(limit) || 20, 100));
   return runs.map(function(r) {
     var t = r.triggerData || {};
-    return { id: r.id, label: ((t.data && t.data.notificationName) || 'Call') + ' · ' + when(r.startedAt), payload: t.body };
+    return { id: r.id, label: ((t.data && t.data.notificationName) || 'Call') + ' · ' + when(r.startedAt), payload: withAddressIds(t.body, t.mt) };
   });
 }
 
 /**
  * One notification's latest call: { payload, at, label } — what its sender
- * really posted, the only place an action's values may come from (or null:
+ * really posted (with the ids its address carried, withAddressIds), the only place an action's values may come from (or null:
  * none has come yet).
  */
 async function lastCallOf(notificationId) {
@@ -233,7 +246,7 @@ async function lastCallOf(notificationId) {
     .orderBy('startedAt', 'desc').first().timeout(10000, { cancel: true });
   if (!r) return null;
   var t = r.triggerData || {};
-  return { payload: t.body || {}, at: r.startedAt, label: ((t.data && t.data.notificationName) || 'Call') + '\'s call at ' + when(r.startedAt) };
+  return { payload: withAddressIds(t.body, t.mt), at: r.startedAt, label: ((t.data && t.data.notificationName) || 'Call') + '\'s call at ' + when(r.startedAt) };
 }
 
 /**
@@ -321,4 +334,4 @@ function when(at) {
   return new Intl.DateTimeFormat('en-IN', { timeZone: TIME_ZONE, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
 }
 
-module.exports = { KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, lastCalls: lastCalls, lastCallOf: lastCallOf, callPaths: callPaths, postedPaths: postedPaths, savedAction: savedAction, SAVED: SAVED, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };
+module.exports = { withAddressIds: withAddressIds, KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, lastCalls: lastCalls, lastCallOf: lastCallOf, callPaths: callPaths, postedPaths: postedPaths, savedAction: savedAction, SAVED: SAVED, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };
