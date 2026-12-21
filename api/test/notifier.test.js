@@ -229,8 +229,8 @@ test('a notification has its own API key; "New secret" shows a secret once and k
   keys = { apiKey: row.apiKey, secret: secret };
 
   var details = await factory.stores().functions.recordDetails('notification_edit', 'address', notification.id, false, ADMIN, ACCESS);
-  assert.equal(details.sections[0].rows[1].text, row.apiKey);
-  assert.match(details.sections[0].rows[2].text, /X-Api-Key.*X-Api-Secret/);
+  assert.equal(details.sections[0].rows[2].text, row.apiKey);
+  assert.match(details.sections[0].rows[3].text, /X-Api-Key.*X-Api-Secret/);
 });
 
 test('a line finds its channel among the saved Slack connections\' channels, picked or typed', async function(t) {
@@ -390,6 +390,37 @@ test('a text design goes by the slack sender, as plain words, escaped for Slack'
 
   var listed = await factory.stores().functions.rows('slack_design_board', 'textList', {}, ADMIN, ACCESS);
   assert.deepEqual(listed.rows.map(function(x) { return x.name; }), ['Short note']);
+  await records.remove('notification_line_edit', line.id, ADMIN, ACCESS);
+});
+
+test('the address carries up to four ids (mtId1–mtId4), in its path or query: designs and only-when read them, the call keeps them', async function(t) {
+  if (skip) return t.skip(skip);
+  var text = await factory.designs().save('text', null, { kind: 'xeplr-text', version: 1, name: 'For a store', text: '{{mtId1}} / {{mtId2}}: order {{order_id}}' }, ADMIN);
+  var records = factory.stores().records;
+  var line = await records.save('notification_line_edit', { values: { notificationId: notification.id, designId: text.id, sender: 'slack', channel: '#shipments', enabled: true, whenField: 'mtId2', whenOp: 'eq', whenValue: 'store-7' } }, ADMIN, ACCESS);
+  var headers = { 'x-api-key': keys.apiKey, 'x-api-secret': keys.secret };
+  var at = '/api/workflow/public/hooks/' + notification.hookId;
+
+  posts.length = 0;
+  var r = await post(at + '/acme?mtId2=store-7', { order_id: 'GA3000', current_status: 'IDS' }, headers);
+  assert.equal(r.status, 202, JSON.stringify(r.body));
+  var run = await finished(r.body.dataArray[0].runId);
+  assert.equal(run.status, 'success', JSON.stringify(run.error));
+  var plain = posts.filter(function(p) { return !p.attachments; });
+  assert.deepEqual(plain.map(function(p) { return p.text; }), ['acme / store-7: order GA3000']);
+
+  posts.length = 0;
+  r = await post(at + '/acme/store-8', { order_id: 'GA3001', current_status: 'IDS' }, headers);
+  run = await finished(r.body.dataArray[0].runId);
+  assert.equal(posts.filter(function(p) { return !p.attachments; }).length, 0, 'only when mtId2 is store-7');
+
+  var last = await require('../lib/notifier').lastCallOf(notification.id);
+  assert.deepEqual([last.payload.order_id, last.payload.mtId1, last.payload.mtId2], ['GA3001', 'acme', 'store-8'], 'an action\'s values hold the address\'s ids');
+  var samples = await require('../lib/notifier').recentCalls(1);
+  assert.equal(samples[0].payload.mtId1, 'acme', 'and so do the designer\'s samples');
+  assert.equal((await post(at + '/a%20b', { a: 1 }, headers)).status, 400);
+  var details = await factory.stores().functions.recordDetails('notification_edit', 'address', notification.id, false, ADMIN, ACCESS);
+  assert.match(details.sections[0].rows[1].text, /\/<mtId1>\/<mtId2>\/… or \?mtId1=…&mtId2=…/);
   await records.remove('notification_line_edit', line.id, ADMIN, ACCESS);
 });
 

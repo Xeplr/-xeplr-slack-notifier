@@ -260,7 +260,8 @@ register({
     var paths = call ? await notifier.callPaths(call.payload) : new Map();
     paths.forEach(function(value, path) {
       var e = value === undefined || value === null || typeof value === 'object' ? '' : String(value);
-      out.push({ id: path, name: path + (e ? ' — e.g. ' + e.slice(0, 60) : '') });
+      var fromAddress = /^mtId[1-4]$/.test(path) ? ' — from the address' : '';
+      out.push({ id: path, name: path + fromAddress + (e ? (fromAddress ? ', e.g. ' : ' — e.g. ') + e.slice(0, 60) : '') });
     });
     var given = await ctx.db('call_action_columns').where({ callActionId: String(a.id) }).select('valueFrom');
     given.forEach(function(g) {

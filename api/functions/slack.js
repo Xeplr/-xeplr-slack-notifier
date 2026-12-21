@@ -79,6 +79,7 @@ register({
     var r = ctx.record || {};
     if (!r.hookId) return { sections: [] };
     var rows = [{ label: 'Address (POST, JSON)', text: notifier.hookAddress(r.hookId) }];
+    rows.push({ label: 'Saying which app, company or channel', text: 'Add up to four ids to the address — ' + notifier.hookAddress(r.hookId) + '/<mtId1>/<mtId2>/… or ?mtId1=…&mtId2=… — and use them as mtId1…mtId4 in designs, only when, and actions' });
     if (r.apiKey) {
       rows.push({ label: 'API key', text: r.apiKey });
       rows.push({ label: 'Headers', text: 'X-Api-Key: the key · X-Api-Secret: the secret (New secret makes one)' });
