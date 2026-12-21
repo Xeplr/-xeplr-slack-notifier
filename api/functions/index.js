@@ -79,3 +79,6 @@ require('./calls');
 // The Actions page: actions saved in the app ("Save to a database") that a
 // notification's action lines pick (functions/callActions.js).
 require('./callActions');
+
+// Home: "Your notifications" — each one's lines, last call and what needs looking at (functions/home.js).
+require('./home');

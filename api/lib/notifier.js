@@ -209,6 +209,29 @@ async function recentCalls(limit) {
 }
 
 /**
+ * Each notification's latest call: Map notificationId → { at, status, today }
+ * (status of the latest run; today = how many came since midnight here).
+ * One query over the runs, grouped, limited in time in the database.
+ */
+async function lastCalls() {
+  var w = await engine.db.model('Workflow').unscopedQuery().where({ key: KEY, isActive: true }).first();
+  if (!w) return new Map();
+  var q = engine.db.model('WorkflowRun').query();
+  var knex = engine.db.conn();
+  var raw = function(sql, bindings) { return knex.raw(sql, bindings || []); };
+  var nid = "\"triggerData\"->'data'->>'notificationId'";
+  var rows = await q.where({ workflowId: w.id }).whereRaw("\"triggerData\"->>'kind' = 'hook'")
+    .select(raw(nid + ' AS nid'), raw('MAX("startedAt") AS last'),
+      // Today is the app's own day (TIME_ZONE), worked out by Postgres.
+      raw('COUNT(*) FILTER (WHERE "startedAt" >= date_trunc(\'day\', now() AT TIME ZONE ?) AT TIME ZONE ?) AS today', [TIME_ZONE, TIME_ZONE]),
+      raw('(ARRAY_AGG(status ORDER BY "startedAt" DESC))[1] AS status'))
+    .groupByRaw(nid).timeout(10000, { cancel: true });
+  var out = new Map();
+  rows.forEach(function(r) { if (r.nid) out.set(String(r.nid), { at: r.last, status: r.status, today: Number(r.today) || 0 }); });
+  return out;
+}
+
+/**
  * Every value senders posted — recent calls and the designs' samples: Map
  * path → an example value. `items: true` also gives a list's first item's
  * values as paths (`scans.0.at`) — what a column of a saved row can take.
@@ -261,4 +284,4 @@ function when(at) {
   return new Intl.DateTimeFormat('en-IN', { timeZone: TIME_ZONE, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
 }
 
-module.exports = { KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, postedPaths: postedPaths, savedAction: savedAction, SAVED: SAVED, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };
+module.exports = { KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, lastCalls: lastCalls, postedPaths: postedPaths, savedAction: savedAction, SAVED: SAVED, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };

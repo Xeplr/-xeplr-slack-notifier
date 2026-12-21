@@ -12,8 +12,9 @@
 //                             emailRecipients                suggest        here: addresses used before, {{values}} that hold an address
 //   notification_api_call_edit    notificationCallBeforeSave     beforeSave     here: the API connection typed → @xeplr/connections connectionChoices.pick
 //                             apiConnections                 suggest        @xeplr/connections connectionChoices (fills apiConnectionId)
-//   notification_action_edit  notificationActionBeforeSave   beforeSave     here: the action typed → one saved on the Actions page, or registered for calls
-//                             callActionChoices              suggest        here: saved actions ("saved:<id>"), then those registered for calls (fills actionName)
+//   notification_action_edit  notificationActionBeforeSave   beforeSave     here: the action chosen → one saved on the Actions page, or registered for calls
+//                             actionChoices                  fieldOptions   here: the Action dropdown — saved actions ("saved:<id>"), then those registered for calls
+//                             callActionChoices              suggest        here: the old Action box (type to search), kept for a form published before the dropdown
 //   call_action_edit, call_action_column_edit                               functions/callActions.js
 //   slack_design_board        textDesignList / removeTextDesign  listRows/button @xeplr/factory designFunctions (text)
 //                             designList / removeDesign      listRows/button @xeplr/factory designFunctions (slack)
@@ -276,16 +277,26 @@ register({
 });
 
 register({
+  name: 'actionChoices',
+  event: 'fieldOptions',
+  description: 'Every action a line can run, listed at once: those saved on the Actions page ("saved:<id>"), then those this app wrote for calls (functions/calls.js).',
+  execute: async function(ctx) {
+    return (await runnable(ctx)).map(function(a) { return { id: a.actionName, name: a.label + ' — ' + a.sub }; });
+  }
+});
+
+register({
   name: 'notificationActionBeforeSave',
   event: 'beforeSave',
-  description: 'Finds the action typed among the saved ones and those written for calls (when it was not picked from the list), and makes the "only when" whole or empty.',
+  description: 'The action chosen must be one there is (saved, or written for calls); keeps its name beside it, and makes the "only when" whole or empty.',
   execute: async function(ctx) {
     var v = Object.assign({}, ctx.values);
-    if (!String(v.action || '').trim()) ctx.reject('Choose the action to run', { field: 'action' });
-    var hit = await callActionOf(ctx, v.action, v.actionName);
+    var all = await runnable(ctx);
+    var hit = all.filter(function(a) { return a.actionName === v.actionName; })[0]
+      // A form from before the dropdown sends the name typed.
+      || await callActionOf(ctx, v.action, v.actionName);
     if (!hit) {
-      ctx.reject((await runnable(ctx)).length ? 'No action is called "' + String(v.action).trim() + '". Pick one from the list'
-        : 'There are no actions yet: make one on the Actions page', { field: 'action' });
+      ctx.reject(all.length ? 'Choose one of the actions' : 'There are no actions yet: choose ＋ New action to make one', { field: 'actionName' });
     }
     v.action = hit.label;
     v.actionName = hit.actionName;

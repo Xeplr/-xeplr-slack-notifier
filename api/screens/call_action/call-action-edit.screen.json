@@ -227,6 +227,7 @@
   "layout": "flow",
   "events": {
     "beforeSave": "callActionBeforeSave",
-    "beforeDelete": "callActionBeforeDelete"
+    "beforeDelete": "callActionBeforeDelete",
+    "afterSave": "callActionAfterSave"
   }
 }

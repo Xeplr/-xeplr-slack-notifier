@@ -4,17 +4,17 @@
   "id": "home_board",
   "name": "Notifier",
   "units": "fraction",
-  "aspect": 0.5,
-  "width": 1000,
+  "aspect": 0.9,
+  "width": 1100,
   "layout": "flow",
   "nodes": [
     {
       "id": "label",
       "type": "label",
       "x": 0.04,
-      "y": 0.05,
+      "y": 0.03,
       "w": 0.92,
-      "h": 0.1,
+      "h": 0.06,
       "z": 1,
       "props": {
         "text": "Notifier",
@@ -25,23 +25,63 @@
       "id": "lead",
       "type": "label",
       "x": 0.04,
-      "y": 0.17,
+      "y": 0.1,
       "w": 0.92,
       "h": 0.07,
       "z": 2,
       "props": {
-        "text": "Three things make a notification. Add what is missing, in this order.",
+        "text": "Each notification is one address another system sends calls to. Its lines decide what happens to every call: a Slack message, an email, a call to another system, a row saved in a database. Make as many as you need — connections, designs and actions are made once and shared by all of them.",
         "variant": "text"
+      }
+    },
+    {
+      "id": "notifications",
+      "type": "list",
+      "x": 0.04,
+      "y": 0.19,
+      "w": 0.92,
+      "h": 0.34,
+      "z": 3,
+      "props": {
+        "title": "Your notifications",
+        "rowsFrom": "homeNotifications",
+        "actions": [],
+        "rowOpen": true,
+        "openLink": "link",
+        "refreshEvery": 60,
+        "search": {
+          "placeholder": "Search a notification or what its lines do"
+        },
+        "empty": "No notifications yet. Follow the steps below: make the first one with ＋ New notification.",
+        "columns": [
+          {
+            "field": "name",
+            "label": "Notification",
+            "sub": "lastText"
+          },
+          {
+            "field": "linesText",
+            "label": "What each call does",
+            "sortable": false
+          },
+          {
+            "field": "statusText",
+            "label": "State",
+            "display": "chip",
+            "toneFrom": "tone",
+            "sortable": false
+          }
+        ]
       }
     },
     {
       "id": "setup",
       "type": "tiles",
       "x": 0.04,
-      "y": 0.27,
+      "y": 0.56,
       "w": 0.92,
-      "h": 0.6,
-      "z": 3,
+      "h": 0.4,
+      "z": 4,
       "props": {
         "title": ""
       }
