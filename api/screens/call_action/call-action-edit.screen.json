@@ -191,8 +191,7 @@
           "source": "function",
           "function": "callLists",
           "dependsOn": [
-            "notificationId",
-            "sample"
+            "notificationId"
           ]
         },
         "validation": {
