@@ -218,8 +218,8 @@
             "label": "Column"
           },
           {
-            "field": "valueFrom",
-            "label": "Value from the call"
+            "field": "value",
+            "label": "Value"
           }
         ]
       }

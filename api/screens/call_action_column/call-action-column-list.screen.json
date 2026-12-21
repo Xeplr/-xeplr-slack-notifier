@@ -31,7 +31,7 @@
             "label": "Column"
           },
           {
-            "field": "valueFrom",
+            "field": "value",
             "label": "Value from the call"
           }
         ]

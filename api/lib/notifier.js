@@ -109,9 +109,17 @@ async function savedActionLine(id, row) {
     table: a.tableName,
     each: a.eachCall || 'add',
     key: a.keyColumn || '',
-    columns: a.columns.map(function(c) { return { column: c.columnName, from: c.valueFrom }; }),
+    columns: a.columns.map(columnOf),
     when: whenRules(row)
   };
+}
+
+/**
+ * A saved column as the database sender takes it: its words with {{values}}
+ * (`value`), or — saved before words — its one value of the call (`valueFrom`).
+ */
+function columnOf(c) {
+  return { column: c.columnName, value: c.value ? c.value : c.valueFrom ? '{{' + c.valueFrom + '}}' : '' };
 }
 
 /** A saved action (call_actions) with its columns in the order made; null: not there, or deleted. */
@@ -197,6 +205,11 @@ async function start() {
       var line = await knex('notification_actions').where({ actionName: SAVED + loose[i].id, isActive: true }).orderBy('recordCreatedDate').first();
       if (line) await knex('call_actions').where({ id: loose[i].id }).update({ notificationId: line.notificationId });
     }
+  }
+  // Columns saved before a column took words: their one value, as words.
+  if (await hasTable(knex, 'call_action_columns') && await knex.schema.hasColumn('call_action_columns', 'value')) {
+    var bare = await knex('call_action_columns').whereNull('value').whereNotNull('valueFrom').select('id', 'valueFrom');
+    for (var j = 0; j < bare.length; j++) await knex('call_action_columns').where({ id: bare[j].id }).update({ value: '{{' + bare[j].valueFrom + '}}' });
   }
   engine.registerHookSource(hookSource);
 }
@@ -334,4 +347,4 @@ function when(at) {
   return new Intl.DateTimeFormat('en-IN', { timeZone: TIME_ZONE, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
 }
 
-module.exports = { withAddressIds: withAddressIds, KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, lastCalls: lastCalls, lastCallOf: lastCallOf, callPaths: callPaths, postedPaths: postedPaths, savedAction: savedAction, SAVED: SAVED, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };
+module.exports = { columnOf: columnOf, withAddressIds: withAddressIds, KEY: KEY, TIME_ZONE: TIME_ZONE, WORKFLOW: WORKFLOW, start: start, hookSource: hookSource, newKeys: newKeys, newSecret: newSecret, hookAddress: hookAddress, recentCalls: recentCalls, lastCalls: lastCalls, lastCallOf: lastCallOf, callPaths: callPaths, postedPaths: postedPaths, savedAction: savedAction, SAVED: SAVED, usedBy: usedBy, when: when, newHookId: function() { return engine.hooks.newHookId(); } };
