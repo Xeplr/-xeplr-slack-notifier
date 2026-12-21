@@ -15,17 +15,42 @@
       "name": "columnName",
       "type": "dropdown",
       "required": true,
-      "data": { "source": "function", "function": "callActionColumns", "dependsOn": ["callActionId"] }
+      "data": {
+        "source": "function",
+        "function": "callActionColumns",
+        "dependsOn": [
+          "callActionId"
+        ]
+      }
     },
     {
-      "label": "Value from the call",
-      "name": "valueFrom",
-      "type": "autocomplete",
-      "suggestFrom": "callValuePaths",
-      "minChars": 1,
+      "label": "Value",
+      "name": "value",
+      "type": "text",
       "required": true,
-      "placeholder": "e.g. awb, or scans.0.status"
+      "placeholder": "{{first_name}} {{last_name}}, or CheckOutDrop",
+      "insertValues": {
+        "function": "callValueWords",
+        "dependsOn": [
+          "callActionId"
+        ]
+      },
+      "validation": {
+        "maxLength": 1000
+      }
+    },
+    {
+      "label": "Value from the call (before words)",
+      "name": "valueFrom",
+      "type": "text",
+      "hidden": true,
+      "validation": {
+        "maxLength": 255
+      }
     }
   ],
-  "listColumns": ["columnName", "valueFrom"]
+  "listColumns": [
+    "columnName",
+    "value"
+  ]
 }

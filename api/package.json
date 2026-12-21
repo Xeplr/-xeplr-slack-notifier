@@ -18,15 +18,15 @@
     "test": "node --test --test-timeout=60000 test/*.test.js"
   },
   "dependencies": {
-    "@xeplr/actions": "^2.27.0",
+    "@xeplr/actions": "^2.28.0",
     "@xeplr/auth": "^1.5.3",
     "@xeplr/base-apis": "^3.3.0",
     "@xeplr/connections": "^0.5.0",
     "@xeplr/db": "^1.1.0",
-    "@xeplr/factory": "^3.10.0",
+    "@xeplr/factory": "^3.11.0",
     "@xeplr/jobs": "^3.1.0",
     "@xeplr/setup": "^0.2.0",
-    "@xeplr/ui-factory": "^1.47.0",
+    "@xeplr/ui-factory": "^1.48.0",
     "@xeplr/utils": "^2.3.0",
     "@xeplr/workflow-api": "^3.4.0",
     "@xeplr/workflow-engine": "^5.7.0",

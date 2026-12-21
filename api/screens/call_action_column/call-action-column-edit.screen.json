@@ -63,25 +63,41 @@
       }
     },
     {
-      "id": "valueFrom",
-      "type": "dropdown",
+      "id": "value",
+      "type": "text",
       "x": 0.5125,
       "y": 0.3333,
       "w": 0.4475,
       "h": 0.1778,
       "z": 4,
       "props": {
-        "label": "Value from the call",
-        "placeholder": "Choose the column's action first",
-        "name": "valueFrom",
+        "label": "Value",
+        "name": "value",
         "required": true,
-        "data": {
-          "source": "function",
-          "function": "callValueChoices",
+        "placeholder": "{{first_name}} {{last_name}}, or CheckOutDrop",
+        "insertValues": {
+          "function": "callValueWords",
           "dependsOn": [
             "callActionId"
           ]
         },
+        "validation": {
+          "maxLength": 1000
+        }
+      }
+    },
+    {
+      "id": "valueFrom",
+      "type": "text",
+      "x": 0.5125,
+      "y": 0.6,
+      "w": 0.4475,
+      "h": 0.1778,
+      "z": 5,
+      "props": {
+        "label": "Value from the call (before words)",
+        "name": "valueFrom",
+        "hidden": true,
         "validation": {
           "maxLength": 255
         }
