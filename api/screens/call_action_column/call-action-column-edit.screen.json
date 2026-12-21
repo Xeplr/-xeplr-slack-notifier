@@ -4,16 +4,16 @@
   "id": "call_action_column_edit",
   "name": "Column",
   "units": "fraction",
-  "aspect": 1,
+  "aspect": 0.45,
   "width": 800,
   "nodes": [
     {
       "id": "label",
       "type": "label",
       "x": 0.04,
-      "y": 0.04,
+      "y": 0.0889,
       "w": 0.92,
-      "h": 0.07,
+      "h": 0.1556,
       "z": 1,
       "props": {
         "text": "Column",
@@ -24,13 +24,13 @@
       "id": "callActionId",
       "type": "dropdown",
       "x": 0.04,
-      "y": 0.15,
+      "y": 0.6,
       "w": 0.4475,
-      "h": 0.08,
+      "h": 0.1778,
       "z": 2,
       "props": {
         "label": "Action",
-        "placeholder": "Select…",
+        "placeholder": "Select\u2026",
         "data": {
           "source": "table",
           "table": "call_actions"
@@ -43,14 +43,14 @@
     {
       "id": "columnName",
       "type": "dropdown",
-      "x": 0.5125,
-      "y": 0.15,
+      "x": 0.04,
+      "y": 0.3333,
       "w": 0.4475,
-      "h": 0.08,
+      "h": 0.1778,
       "z": 3,
       "props": {
         "label": "Column",
-        "placeholder": "Select…",
+        "placeholder": "Select\u2026",
         "data": {
           "source": "function",
           "function": "callActionColumns",
@@ -65,10 +65,10 @@
     {
       "id": "valueFrom",
       "type": "dropdown",
-      "x": 0.04,
-      "y": 0.27,
+      "x": 0.5125,
+      "y": 0.3333,
       "w": 0.4475,
-      "h": 0.08,
+      "h": 0.1778,
       "z": 4,
       "props": {
         "label": "Value from the call",
