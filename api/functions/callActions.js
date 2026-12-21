@@ -78,6 +78,38 @@ function fromText(c) {
   return c.columnName + ' ← ' + (words === '{{' + database.RECEIVED + '}}' ? 'when the call came' : words === '{{' + database.NEW_ID + '}}' ? 'a new unique id' : words);
 }
 
+/** The lists a call holds, by path (lines, order.lines) → the list; never inside a list. */
+function listsIn(payload) {
+  var out = new Map();
+  (function walk(v, path, depth) {
+    if (Array.isArray(v)) { if (path) out.set(path, v); return; }
+    if (!v || typeof v !== 'object' || depth > 5) return;
+    Object.keys(v).forEach(function(k) { walk(v[k], path ? path + '.' + k : k, depth + 1); });
+  })(payload, '', 0);
+  return out;
+}
+
+/** An action's item values, from its call's list (`itemsFrom`), first item: [{ id: 'item.sku', name }]; [] with no list. */
+async function itemChoices(a, call) {
+  if (!a || !a.itemsFrom || !call) return [];
+  var list = listsIn(call.payload).get(a.itemsFrom);
+  if (!list || !list.length) return [];
+  var first = list[0];
+  if (!first || typeof first !== 'object') return [{ id: 'item', name: 'item — each of ' + a.itemsFrom + ', e.g. ' + String(first).slice(0, 60) }];
+  var out = [];
+  (await notifier.callPaths(first)).forEach(function(value, path) {
+    var e = value === undefined || value === null || typeof value === 'object' ? '' : String(value);
+    out.push({ id: 'item.' + path, name: 'item.' + path + ' — each item of ' + a.itemsFrom + (e ? ', e.g. ' + e.slice(0, 60) : '') });
+  });
+  return out;
+}
+
+/** A named new id's name for an action, from its table: "orders" → $newId.orders. */
+function sharedIdOf(a) {
+  var name = String(a.tableName || '').split('.').pop().toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  return name ? database.NEW_ID + '.' + name : null;
+}
+
 /** The same name, ignoring case and _ - spaces: "AWB_no" ~ "awbNo". */
 function key(name) {
   return String(name || '').toLowerCase().replace(/[\s_-]+/g, '');
@@ -136,6 +168,8 @@ register({
     if (!columns.length) ctx.reject('There is no table "' + v.tableName + '" in that database', { field: 'tableName' });
     v.eachCall = EACH.indexOf(v.eachCall) !== -1 ? v.eachCall : 'add';
     v.keyColumn = String(v.keyColumn || '').trim() || null;
+    v.itemsFrom = String(v.itemsFrom || '').trim() || null;
+    if (v.itemsFrom && v.eachCall === 'update') ctx.reject('A row for each item is added: a list\'s items have no one key to find a row by. Choose "Adds a row", or leave the list empty', { field: 'itemsFrom' });
     if (v.eachCall === 'update') {
       if (!v.keyColumn) ctx.reject('Choose the key column: the row with the same value is updated', { field: 'keyColumn' });
       if (!columns.some(function(c) { return c.name === v.keyColumn; })) ctx.reject('The table "' + v.tableName + '" has no column "' + v.keyColumn + '"', { field: 'keyColumn' });
@@ -170,8 +204,13 @@ async function fillColumns(ctx, a, table) {
   var have = await table('call_action_columns').where({ callActionId: String(a.id) }).select('columnName');
   var taken = new Set(have.map(function(c) { return key(c.columnName); }));
   var paths = await notifier.callPaths(call.payload);
-  // A call's value whose last part names the column: "awb", "shipment.awb".
+  // A call's value whose last part names the column: "awb", "shipment.awb";
+  // with a row per item, the item's own first: "item.sku".
   var byName = new Map();
+  (await itemChoices(a, call)).forEach(function(c) {
+    var last = key(c.id.split('.').pop());
+    if (c.id !== 'item' && !byName.has(last)) byName.set(last, c.id);
+  });
   paths.forEach(function(value, path) {
     var last = key(path.split('.').pop());
     if (!byName.has(last)) byName.set(last, path);
@@ -217,13 +256,23 @@ register({
     if (!call) return { message: await noCall(a, s.user) };
     var m = await import('@xeplr/ui-factory/model');
     var mapping = database.mappingOf(a.columns.map(notifier.columnOf));
-    var row = database.rowOf(m, mapping, call.payload || {}, new Date());
-    var parts = mapping.map(function(c) {
-      var v = row[c.column];
-      if (database.takesNewId(c)) return c.column + ' = ' + (c.value === '{{' + database.NEW_ID + '}}' ? '(a new id' : '(' + c.value + ' with a new id') + ', when the row is added)';
-      return c.column + ' = ' + (v === null || v === undefined ? '(blank)' : String(v).slice(0, 80));
-    });
-    var said = 'With ' + call.from + ': ' + parts.join(' · ') + '.';
+    var data = call.payload || {};
+    var rowText = function(row) {
+      return mapping.map(function(c) {
+        var v = row[c.column];
+        if (database.takesNewId(c)) return c.column + ' = ' + (/^\{\{\s*\$newId(\.[A-Za-z0-9_]+)?\s*\}\}$/.test(c.value) ? '(a new id' : '(' + c.value + ' with a new id') + ', when the row is added)';
+        return c.column + ' = ' + (v === null || v === undefined ? '(blank)' : String(v).slice(0, 80));
+      }).join(' · ');
+    };
+    if (a.itemsFrom) {
+      var rows;
+      try { rows = database.rowsOf(m, mapping, data, new Date(), a.itemsFrom, {}); } catch (err) { return { message: 'With ' + call.from + ': ' + err.message }; }
+      if (!rows.length) return { message: 'With ' + call.from + ': no items in ' + a.itemsFrom + ', so no row. Nothing was written.' };
+      var shown = rows.slice(0, 3).map(function(r, i) { return '(' + (i + 1) + ') ' + rowText(r); });
+      return { message: 'With ' + call.from + ': ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ', one for each item in ' + a.itemsFrom + ' — ' + shown.join('; ') + (rows.length > 3 ? '; and ' + (rows.length - 3) + ' more' : '') + '. Nothing was written.' };
+    }
+    var row = database.rowOf(m, mapping, data, new Date(), {});
+    var said = 'With ' + call.from + ': ' + rowText(row) + '.';
     if (a.eachCall === 'update') {
       var keyCol = mapping.filter(function(c) { return c.column.toLowerCase() === String(a.keyColumn || '').toLowerCase(); })[0];
       if (!keyCol) said += ' The key column "' + a.keyColumn + '" needs a value: add it to the columns.';
@@ -273,6 +322,21 @@ register({
 });
 
 register({
+  name: 'callLists',
+  event: 'fieldOptions',
+  description: 'The lists the action\'s call holds (lines, order.lines), for "One row for each item in": its notification\'s latest call, else the example pasted. A list already chosen that this call lacks stays listed, marked.',
+  execute: async function(ctx) {
+    var a = { notificationId: ctx.values.notificationId, sample: ctx.values.sample };
+    var call = await callOf(a);
+    var out = [];
+    if (call) listsIn(call.payload).forEach(function(list, path) { out.push({ id: path, name: path + ' — ' + list.length + ' item' + (list.length === 1 ? '' : 's') + ' in ' + call.from }); });
+    var chosen = ctx.id ? await ctx.db().where({ id: String(ctx.id) }).first() : null;
+    if (chosen && chosen.itemsFrom && !out.some(function(o) { return o.id === chosen.itemsFrom; })) out.push({ id: chosen.itemsFrom, name: chosen.itemsFrom + ' — not in ' + (call ? 'this call' : 'any call yet') });
+    return out;
+  }
+});
+
+register({
   name: 'callValueWords',
   event: 'fieldOptions',
   description: 'The {{values}} a column\'s words may hold: when the call came, a new unique id, then the values of the action\'s call (its notification\'s latest, else its example; a list\'s first item as scans.0.at; mtId1… from the address).',
@@ -284,6 +348,14 @@ register({
     var a = await ctx.db('call_actions').where({ id: String(ctx.values.callActionId || '') }).first();
     if (!a) return out;
     var call = await callOf(a);
+    // One id for the whole call, shared by its actions: one per action of
+    // this notification, named by its table (an order's id, its items' link).
+    var mine = a.notificationId ? await ctx.db('call_actions').where({ notificationId: String(a.notificationId), isActive: true }).orderBy('recordCreatedDate').select('id', 'name', 'tableName') : [a];
+    mine.forEach(function(x) {
+      var id = sharedIdOf(x);
+      if (id && !out.some(function(o) { return o.id === id; })) out.push({ id: id, name: 'One new id for the whole call — the same in "' + x.name + '" and every other action of it' });
+    });
+    (await itemChoices(a, call)).forEach(function(c) { out.push(c); });
     var paths = call ? await notifier.callPaths(call.payload) : new Map();
     paths.forEach(function(value, path) {
       var e = value === undefined || value === null || typeof value === 'object' ? '' : String(value);
