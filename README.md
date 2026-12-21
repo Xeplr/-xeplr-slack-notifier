@@ -99,6 +99,8 @@ too):
 …/public/hooks/<hook id>?mtId1=acme&mtId2=store-7
 ```
 
+The query's names may be in any letter case: `?mtid1=` is `mtId1`.
+
 They sit beside the call's own values under those names: `{{mtId1}}` in a
 design, *only when mtId2 is store-7*, an email's subject, an API call's path, an
 action's column (*＋ Insert a value* lists them, "from the address"). The
