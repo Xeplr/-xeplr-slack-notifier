@@ -720,11 +720,13 @@ test('an order and its items: a row for each item, one id shared by the call\'s 
   var sample = JSON.stringify({ order_id: 'S-1', lines: [{ sku: 'A-1', qty: 2 }, { sku: 'B-2', qty: 1 }] });
 
   // The lists its call holds; the item's values and the shared ids offered.
-  var lists = await fns.fieldOptions('call_action_edit', 'itemsFrom', ADMIN, ACCESS, { values: { notificationId: orders.id, sample: sample } });
-  assert.deepEqual(lists.map(function(l) { return [l.id, l.name]; }), [['lines', 'lines — 2 items in the example call pasted on the action']]);
+  // Asked with the notification alone (a dropdown waits for every value it depends on).
+  var opts = function() { return fns.fieldOptions('call_action_edit', 'itemsFrom', ADMIN, ACCESS, { values: { notificationId: orders.id } }); };
+  assert.deepEqual(await opts(), [], 'no call and no example yet');
   var base = { kind: 'database', notificationId: orders.id, connectionInfoId: db.id, tableName: 'order_rows_test', sample: sample };
   await assert.rejects(records.save('call_action_edit', { values: Object.assign({ name: 'No', eachCall: 'update', keyColumn: 'ref', itemsFrom: 'lines' }, base) }, ADMIN, ACCESS), /A row for each item is added/);
   var order = await records.save('call_action_edit', { values: Object.assign({ name: 'Save order', eachCall: 'add' }, base) }, ADMIN, ACCESS);
+  assert.deepEqual((await opts()).map(function(l) { return [l.id, l.name]; }), [['lines', 'lines — 2 items in the example call pasted on the action']], 'an example on one of its actions');
   var items = await records.save('call_action_edit', { values: Object.assign({ name: 'Save items', eachCall: 'add', itemsFrom: 'lines' }, base) }, ADMIN, ACCESS);
   var words = await fns.fieldOptions('call_action_column_edit', 'value', ADMIN, ACCESS, { values: { callActionId: items.id } });
   var ids = words.map(function(w) { return w.id; });
@@ -745,6 +747,7 @@ test('an order and its items: a row for each item, one id shared by the call\'s 
   var r = await send({ order_id: 'S-9', lines: [{ sku: 'C-3', qty: 4 }, { sku: 'D-4', qty: 5 }, { sku: 'E-5', qty: 6 }] });
   var run = await finished(r.body.dataArray[0].runId);
   assert.equal(run.status, 'success', JSON.stringify(run.error));
+  assert.match((await opts())[0].name, /^lines — 3 items in Shop orders's call at /, 'the real call once there is one');
   var rows = await knex('order_rows_test').orderBy('id');
   assert.deepEqual(rows.map(function(x) { return [x.kind, x.sku, x.qty]; }), [['order S-9', null, null], [null, 'C-3', 4], [null, 'D-4', 5], [null, 'E-5', 6]]);
   assert.match(rows[0].ref, /^[0-9a-f]{24}$/);

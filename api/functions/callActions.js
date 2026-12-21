@@ -324,14 +324,17 @@ register({
 register({
   name: 'callLists',
   event: 'fieldOptions',
-  description: 'The lists the action\'s call holds (lines, order.lines), for "One row for each item in": its notification\'s latest call, else the example pasted. A list already chosen that this call lacks stays listed, marked.',
+  description: 'The lists the action\'s notification\'s latest call holds (lines, order.lines), for "One row for each item in". Asked once the notification is chosen — never waiting on the example call, which is empty once real calls come; an action with only an example has it read from its saved row.',
   execute: async function(ctx) {
-    var a = { notificationId: ctx.values.notificationId, sample: ctx.values.sample };
+    var a = { notificationId: ctx.values.notificationId };
     var call = await callOf(a);
+    if (!call) {
+      // No real call yet: the examples pasted on this notification's actions.
+      var pasted = await ctx.db('call_actions').where({ notificationId: String(a.notificationId || ''), isActive: true }).whereNotNull('sample').orderBy('recordCreatedDate').select('sample');
+      for (var i = 0; i < pasted.length && !call; i++) call = await callOf({ sample: pasted[i].sample });
+    }
     var out = [];
     if (call) listsIn(call.payload).forEach(function(list, path) { out.push({ id: path, name: path + ' — ' + list.length + ' item' + (list.length === 1 ? '' : 's') + ' in ' + call.from }); });
-    var chosen = ctx.id ? await ctx.db().where({ id: String(ctx.id) }).first() : null;
-    if (chosen && chosen.itemsFrom && !out.some(function(o) { return o.id === chosen.itemsFrom; })) out.push({ id: chosen.itemsFrom, name: chosen.itemsFrom + ' — not in ' + (call ? 'this call' : 'any call yet') });
     return out;
   }
 });
