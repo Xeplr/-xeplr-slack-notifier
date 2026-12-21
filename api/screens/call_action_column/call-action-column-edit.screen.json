@@ -64,7 +64,7 @@
     },
     {
       "id": "valueFrom",
-      "type": "autocomplete",
+      "type": "dropdown",
       "x": 0.04,
       "y": 0.27,
       "w": 0.4475,
@@ -72,11 +72,19 @@
       "z": 4,
       "props": {
         "label": "Value from the call",
-        "placeholder": "e.g. awb, or scans.0.status",
+        "placeholder": "Choose the column's action first",
         "name": "valueFrom",
         "required": true,
-        "suggestFrom": "callValuePaths",
-        "minChars": 1
+        "data": {
+          "source": "function",
+          "function": "callValueChoices",
+          "dependsOn": [
+            "callActionId"
+          ]
+        },
+        "validation": {
+          "maxLength": 255
+        }
       }
     }
   ],

@@ -35,15 +35,24 @@
         "placeholder": "Choose an action…",
         "data": {
           "source": "function",
-          "function": "actionChoices"
+          "function": "actionChoices",
+          "dependsOn": [
+            "notificationId"
+          ]
         },
         "addNew": [
           {
             "label": "＋ New action",
             "screen": "call_action_edit",
-            "value": "saved:{id}"
+            "value": "saved:{id}",
+            "params": {
+              "notificationId": "{values.notificationId}"
+            }
           }
-        ]
+        ],
+        "validation": {
+          "maxLength": 255
+        }
       }
     },
     {

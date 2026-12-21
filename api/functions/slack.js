@@ -245,20 +245,24 @@ register({
 
 /**
  * Every action a line can run: those saved on the Actions page (this
- * company's — actionName "saved:<id>"), then those written for calls in code.
+ * company's — actionName "saved:<id>"; given a notification, only those that
+ * take its calls), then those written for calls in code.
  * [{ label, actionName, sub }].
  */
-async function runnable(ctx) {
-  var saved = await factory.table('call_actions', { user: ctx.user }).select('id', 'name', 'tableName').orderBy('name').catch(function() { return []; });
+async function runnable(ctx, notificationId) {
+  var q = factory.table('call_actions', { user: ctx.user }).select('id', 'name', 'tableName', 'notificationId').orderBy('name');
+  // A notification's line runs only the actions that take ITS calls.
+  if (notificationId !== undefined) q = q.where({ notificationId: String(notificationId || '') });
+  var saved = await q.catch(function() { return []; });
   return saved.map(function(a) { return { label: a.name, actionName: notifier.SAVED + a.id, sub: 'Save to a database · ' + a.tableName }; })
     .concat(callActions().map(function(a) { return { label: a.label, actionName: a.name, sub: a.description || a.name }; }));
 }
 
 /** The action a person typed or picked: the one picked first when it still has that name, else the first of that name. */
-async function callActionOf(ctx, typed, chosenName) {
+async function callActionOf(ctx, typed, chosenName, notificationId) {
   var want = String(typed || '').trim().toLowerCase();
   if (!want) return null;
-  var same = (await runnable(ctx)).filter(function(a) { return a.label.toLowerCase() === want || a.actionName.toLowerCase() === want; });
+  var same = (await runnable(ctx, notificationId)).filter(function(a) { return a.label.toLowerCase() === want || a.actionName.toLowerCase() === want; });
   return same.filter(function(a) { return a.actionName === chosenName; })[0] || same[0] || null;
 }
 
@@ -279,22 +283,22 @@ register({
 register({
   name: 'actionChoices',
   event: 'fieldOptions',
-  description: 'Every action a line can run, listed at once: those saved on the Actions page ("saved:<id>"), then those this app wrote for calls (functions/calls.js).',
+  description: 'Every action this notification\'s line can run, listed at once: those saved for its calls ("saved:<id>", dependsOn notificationId), then those this app wrote for calls (functions/calls.js).',
   execute: async function(ctx) {
-    return (await runnable(ctx)).map(function(a) { return { id: a.actionName, name: a.label + ' — ' + a.sub }; });
+    return (await runnable(ctx, (ctx.values && ctx.values.notificationId) || '')).map(function(a) { return { id: a.actionName, name: a.label + ' — ' + a.sub }; });
   }
 });
 
 register({
   name: 'notificationActionBeforeSave',
   event: 'beforeSave',
-  description: 'The action chosen must be one there is (saved, or written for calls); keeps its name beside it, and makes the "only when" whole or empty.',
+  description: 'The action chosen must be one there is for this notification (saved for its calls, or written for calls); keeps its name beside it, and makes the "only when" whole or empty.',
   execute: async function(ctx) {
     var v = Object.assign({}, ctx.values);
-    var all = await runnable(ctx);
+    var all = await runnable(ctx, v.notificationId || '');
     var hit = all.filter(function(a) { return a.actionName === v.actionName; })[0]
       // A form from before the dropdown sends the name typed.
-      || await callActionOf(ctx, v.action, v.actionName);
+      || await callActionOf(ctx, v.action, v.actionName, v.notificationId || '');
     if (!hit) {
       ctx.reject(all.length ? 'Choose one of the actions' : 'There are no actions yet: choose ＋ New action to make one', { field: 'actionName' });
     }

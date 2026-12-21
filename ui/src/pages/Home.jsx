@@ -4,7 +4,9 @@
 //   - "Your notifications": a list worked out on the server
 //     (functions/home.js homeNotifications) — each one's lines, last call,
 //     and what needs looking at; a row opens the notification (openLink).
-//   - the steps of making a notification, as tiles: each says what you
+//   - the steps of making a notification, as tiles (where it goes, what it
+//     says, the notification, its first call, what to save — an action
+//     takes its values from that call): each says what you
 //     already have (shared by every notification) and offers "＋ New" ways
 //     straight into making one. The first step with nothing yet is marked next.
 // Counts come from the routes the pages themselves use; each request stops
@@ -42,23 +44,23 @@ function tilesFrom({ conns, designs, actions, notifications }) {
       count: designs
     },
     {
-      key: 'Actions', label: '3 · What to save (if calls should be kept)', path: '/actions', group: GROUP,
-      description: said(actions, 'None yet — skip this if you only send messages. An action saves each call as a row in a database table.',
-        (r) => `${r.length} action${r.length === 1 ? '' : 's'}: ${names(r, (a) => a.name)}`),
-      actions: [{ label: '＋ New action', path: '/actions/new' }],
-      optional: true
-    },
-    {
-      key: 'Notifications', label: '4 · The notification', path: '/notifications', group: GROUP,
+      key: 'Notifications', label: '3 · The notification', path: '/notifications', group: GROUP,
       description: said(notifications, 'None yet. Its address and key, and its lines: each picks a design or action and where it goes, with "only when".',
         (r) => `${r.length} notification${r.length === 1 ? '' : 's'} — listed above`),
       actions: [{ label: '＋ New notification', path: '/notifications/new' }],
       count: notifications
     },
     {
-      key: 'Calls', label: '5 · Try it', path: '/calls', group: GROUP,
-      description: 'Give the other system the notification\'s address, key and secret, and let it send one call. Calls shows what each line did.',
+      key: 'Calls', label: '4 · Its first call', path: '/calls', group: GROUP,
+      description: 'Give the other system the notification\'s address, key and secret, and let it send one call. Calls shows what each line did — and an action takes its values from it.',
       actions: [{ label: 'Open Calls', path: '/calls' }]
+    },
+    {
+      key: 'Actions', label: '5 · What to save (if calls should be kept)', path: '/actions', group: GROUP,
+      description: said(actions, 'None yet — skip this if you only send messages. On a notification, ＋ New action saves each of its calls as a row in a database table, with values from its call.',
+        (r) => `${r.length} action${r.length === 1 ? '' : 's'}: ${names(r, (a) => a.name)}`),
+      actions: [{ label: '＋ New action', path: '/actions/new' }],
+      optional: true
     }
   ]
   // The first with nothing yet is the one to do next (an optional step never is).
