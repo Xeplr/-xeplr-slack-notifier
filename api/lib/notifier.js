@@ -109,6 +109,7 @@ async function savedActionLine(id, row) {
     table: a.tableName,
     each: a.eachCall || 'add',
     key: a.keyColumn || '',
+    items: a.itemsFrom || '',
     columns: a.columns.map(columnOf),
     when: whenRules(row)
   };

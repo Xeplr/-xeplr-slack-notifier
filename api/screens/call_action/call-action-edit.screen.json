@@ -68,7 +68,7 @@
       "z": 4,
       "props": {
         "label": "What it does",
-        "placeholder": "Select…",
+        "placeholder": "Select\u2026",
         "data": {
           "source": "static",
           "options": [
@@ -93,7 +93,7 @@
       "z": 5,
       "props": {
         "label": "Database connection",
-        "placeholder": "Select…",
+        "placeholder": "Select\u2026",
         "data": {
           "source": "function",
           "function": "databaseConnections"
@@ -162,7 +162,7 @@
       "h": 0.08,
       "z": 8,
       "props": {
-        "label": "Key column — when each call updates",
+        "label": "Key column \u2014 when each call updates",
         "placeholder": "The column that names the row, e.g. awb",
         "data": {
           "source": "function",
@@ -176,6 +176,31 @@
       }
     },
     {
+      "id": "itemsFrom",
+      "type": "dropdown",
+      "x": 0.5125,
+      "y": 0.42,
+      "w": 0.4475,
+      "h": 0.08,
+      "z": 12,
+      "props": {
+        "label": "One row for each item in \u2014 empty: one row per call",
+        "placeholder": "e.g. lines (an order's items)",
+        "name": "itemsFrom",
+        "data": {
+          "source": "function",
+          "function": "callLists",
+          "dependsOn": [
+            "notificationId",
+            "sample"
+          ]
+        },
+        "validation": {
+          "maxLength": 255
+        }
+      }
+    },
+    {
       "id": "sample",
       "type": "textarea",
       "x": 0.04,
@@ -184,7 +209,7 @@
       "h": 0.12,
       "z": 9,
       "props": {
-        "label": "Example call — only until the notification gets a real one",
+        "label": "Example call \u2014 only until the notification gets a real one",
         "placeholder": "No call yet? Paste what the other system sends (its documentation usually shows one). A real call replaces it.",
         "name": "sample",
         "validation": {
@@ -201,7 +226,7 @@
       "h": 0.3,
       "z": 10,
       "props": {
-        "title": "Columns — each takes a value from the call",
+        "title": "Columns \u2014 each takes a value from the call",
         "source": "call_action_columns",
         "belongsTo": "callActionId",
         "editScreen": "call_action_column_edit",

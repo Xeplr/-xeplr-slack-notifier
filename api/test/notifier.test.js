@@ -600,9 +600,9 @@ test('the Actions page: "Save to a database" made in the app — connection, tab
   var colOptions = await fns.fieldOptions('call_action_column_edit', 'columnName', ADMIN, ACCESS, { values: { callActionId: saved.id } });
   assert.deepEqual(colOptions.map(function(c) { return c.id; }), ['id', 'awb', 'status', 'city', 'received_at']);
   var values = await fns.fieldOptions('call_action_column_edit', 'value', ADMIN, ACCESS, { values: { callActionId: saved.id } });
-  assert.deepEqual(values.slice(0, 2).map(function(v) { return v.id; }), ['$received', '$newId']);
+  assert.deepEqual(values.slice(0, 3).map(function(v) { return v.id; }), ['$received', '$newId', '$newId.courier_updates_test']);
   assert.ok(values.some(function(v) { return v.id === 'scans.0.where' && v.name === 'scans.0.where — e.g. Pune'; }), JSON.stringify(values));
-  assert.deepEqual(values.slice(2).map(function(v) { return v.id; }).sort(), ['awb', 'current_status', 'order_id', 'scans.0.where'], 'only what its own call holds');
+  assert.deepEqual(values.slice(3).map(function(v) { return v.id; }).sort(), ['awb', 'current_status', 'order_id', 'scans.0.where'], 'only what its own call holds');
   await assert.rejects(records.save('call_action_column_edit', { values: { callActionId: saved.id, columnName: 'awb', value: 'AWB-{{$newId}}' } }, ADMIN, ACCESS), /The key column cannot take a new id/);
   // A column's value is words with {{values}}: joined, fixed, or one value.
   var column = function(c, w) { return { values: { callActionId: saved.id, columnName: c, value: w } }; };
@@ -627,7 +627,7 @@ test('the Actions page: "Save to a database" made in the app — connection, tab
   assert.equal(none.message, 'No call yet: "Quiet one" has not received one. Give the other system its address and let it send one (Calls keeps it), or paste an example call on the action.');
   assert.match((await fns.press('call_action_edit', 'tryLastCall', { id: other.id }, ADMIN, ACCESS)).message, /^Add the columns first/);
   var bare = await fns.fieldOptions('call_action_column_edit', 'value', ADMIN, ACCESS, { values: { callActionId: other.id } });
-  assert.deepEqual(bare.map(function(v) { return v.id; }), ['$received', '$newId'], 'nothing from other notifications\' calls');
+  assert.deepEqual(bare.map(function(v) { return v.id; }), ['$received', '$newId', '$newId.courier_updates_test'], 'nothing from other notifications\' calls');
   await records.save('call_action_edit', { id: other.id, values: Object.assign({}, other, { sample: '{ "awb": "AWB-X", "city": "Goa" }' }) }, ADMIN, ACCESS);
   var pasted = await fns.press('call_action_edit', 'fillColumns', { id: other.id }, ADMIN, ACCESS);
   assert.match(pasted.message, /^From the example call pasted on the action: added 2: awb ← {{awb}}, city ← {{city}}\./);
@@ -700,4 +700,56 @@ test('Home: each notification with what its lines do, its last call, and what ne
   }
   await records.remove('notification_edit', empty.id, ADMIN, ACCESS).catch(function() {});
   await records.remove('notification_edit', off.id, ADMIN, ACCESS).catch(function() {});
+});
+
+test('an order and its items: a row for each item, one id shared by the call\'s actions', async function(t) {
+  if (skip) return t.skip(skip);
+  var records = factory.stores().records;
+  var fns = factory.stores().functions;
+  var login = await require('@xeplr/db').resolveConfig('api', process.env.XEPLR_SLACK_NOTIFIER_CONNECTION);
+  await knex.schema.createTable('order_rows_test', function(tb) {
+    tb.increments('id'); tb.string('ref', 25); tb.string('kind'); tb.string('sku'); tb.integer('qty');
+  });
+  t.after(function() { return knex.schema.dropTableIfExists('order_rows_test'); });
+  var db = await connections.add({ label: 'Orders DB', connectionType: 'database',
+    values: { dbType: 'postgres', host: login.host || 'localhost', port: Number(login.port) || 5432, user: login.user, password: login.password || '', database: DB } }, ADMIN.id);
+  var orders = await records.save('notification_edit', { values: { name: 'Shop orders', enabled: true } }, ADMIN, ACCESS);
+  var secret = (await fns.press('notification_edit', 'newSecret', { id: orders.id }, ADMIN, ACCESS)).message.split(': ').pop();
+  orders = await knex('notifications').where({ id: orders.id }).first();
+  var send = function(body) { return post('/api/workflow/public/hooks/' + orders.hookId, body, { 'x-api-key': orders.apiKey, 'x-api-secret': secret }); };
+  var sample = JSON.stringify({ order_id: 'S-1', lines: [{ sku: 'A-1', qty: 2 }, { sku: 'B-2', qty: 1 }] });
+
+  // The lists its call holds; the item's values and the shared ids offered.
+  var lists = await fns.fieldOptions('call_action_edit', 'itemsFrom', ADMIN, ACCESS, { values: { notificationId: orders.id, sample: sample } });
+  assert.deepEqual(lists.map(function(l) { return [l.id, l.name]; }), [['lines', 'lines — 2 items in the example call pasted on the action']]);
+  var base = { kind: 'database', notificationId: orders.id, connectionInfoId: db.id, tableName: 'order_rows_test', sample: sample };
+  await assert.rejects(records.save('call_action_edit', { values: Object.assign({ name: 'No', eachCall: 'update', keyColumn: 'ref', itemsFrom: 'lines' }, base) }, ADMIN, ACCESS), /A row for each item is added/);
+  var order = await records.save('call_action_edit', { values: Object.assign({ name: 'Save order', eachCall: 'add' }, base) }, ADMIN, ACCESS);
+  var items = await records.save('call_action_edit', { values: Object.assign({ name: 'Save items', eachCall: 'add', itemsFrom: 'lines' }, base) }, ADMIN, ACCESS);
+  var words = await fns.fieldOptions('call_action_column_edit', 'value', ADMIN, ACCESS, { values: { callActionId: items.id } });
+  var ids = words.map(function(w) { return w.id; });
+  assert.deepEqual(ids.slice(0, 3), ['$received', '$newId', '$newId.order_rows_test']);
+  assert.ok(ids.indexOf('item.sku') !== -1 && ids.indexOf('item.qty') !== -1 && ids.indexOf('order_id') !== -1, JSON.stringify(ids));
+  assert.match(words[2].name, /^One new id for the whole call — the same in "Save order"/);
+  var col = function(a, c, w) { return records.save('call_action_column_edit', { values: { callActionId: a.id, columnName: c, value: w } }, ADMIN, ACCESS); };
+  await col(order, 'ref', '{{$newId.order}}');
+  await col(order, 'kind', 'order {{order_id}}');
+  var filled = await fns.press('call_action_edit', 'fillColumns', { id: items.id }, ADMIN, ACCESS);
+  assert.match(filled.message, /added 2: sku ← \{\{item\.sku\}\}, qty ← \{\{item\.qty\}\}\./, 'the item\'s own values by name');
+  await col(items, 'ref', '{{$newId.order}}');
+  var tried = await fns.press('call_action_edit', 'tryLastCall', { id: items.id }, ADMIN, ACCESS);
+  assert.equal(tried.message, 'With the example call pasted on the action: 2 rows, one for each item in lines — (1) sku = A-1 · qty = 2 · ref = (a new id, when the row is added); (2) sku = B-2 · qty = 1 · ref = (a new id, when the row is added). Nothing was written.');
+
+  // A call: the order row and a row per item, all with the order's one id.
+  for (var a of [order, items]) await records.save('notification_action_edit', { values: { notificationId: orders.id, actionName: 'saved:' + a.id, enabled: true } }, ADMIN, ACCESS);
+  var r = await send({ order_id: 'S-9', lines: [{ sku: 'C-3', qty: 4 }, { sku: 'D-4', qty: 5 }, { sku: 'E-5', qty: 6 }] });
+  var run = await finished(r.body.dataArray[0].runId);
+  assert.equal(run.status, 'success', JSON.stringify(run.error));
+  var rows = await knex('order_rows_test').orderBy('id');
+  assert.deepEqual(rows.map(function(x) { return [x.kind, x.sku, x.qty]; }), [['order S-9', null, null], [null, 'C-3', 4], [null, 'D-4', 5], [null, 'E-5', 6]]);
+  assert.match(rows[0].ref, /^[0-9a-f]{24}$/);
+  assert.ok(rows.every(function(x) { return x.ref === rows[0].ref; }), 'one id for the whole call');
+  var tried2 = await fns.press('call_action_edit', 'tryLastCall', { id: items.id }, ADMIN, ACCESS);
+  assert.match(tried2.message, /^With Shop orders's call at .+: 3 rows, one for each item in lines — \(1\) .+; \(2\) .+; \(3\) .+\. Nothing was written\.$/);
+  await knex('notifications').where({ id: orders.id }).update({ enabled: false });
 });
