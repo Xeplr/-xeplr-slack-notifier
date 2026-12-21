@@ -621,6 +621,11 @@ test('the Actions page: "Save to a database" made in the app — connection, tab
   var list = await fns.rows('call_board', null, { q: 'GA5000' }, ADMIN, ACCESS);
   assert.match(list.rows[0].linesText, /Action: Save courier updates ✓/);
 
+  // An action made before actions belonged to a notification gets, at start, the one whose line runs it.
+  await knex('call_actions').where({ id: saved.id }).update({ notificationId: null });
+  await require('../lib/notifier').start();
+  assert.equal(String((await knex('call_actions').where({ id: saved.id }).first()).notificationId), String(notification.id));
+
   // While a notification runs it, it cannot be deleted.
   await assert.rejects(records.remove('call_action_edit', saved.id, ADMIN, ACCESS), /Runs on "Shiprocket updates" — take it off the notification first/);
 });
