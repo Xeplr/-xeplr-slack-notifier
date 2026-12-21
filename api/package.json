@@ -28,7 +28,7 @@
     "@xeplr/setup": "^0.2.0",
     "@xeplr/ui-factory": "^1.48.0",
     "@xeplr/utils": "^2.3.0",
-    "@xeplr/workflow-api": "^3.4.0",
+    "@xeplr/workflow-api": "^3.5.0",
     "@xeplr/workflow-engine": "^5.7.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.0",
