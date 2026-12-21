@@ -18,7 +18,7 @@
     "test": "node --test --test-timeout=60000 test/*.test.js"
   },
   "dependencies": {
-    "@xeplr/actions": "^2.25.0",
+    "@xeplr/actions": "^2.26.0",
     "@xeplr/auth": "^1.5.3",
     "@xeplr/base-apis": "^3.3.0",
     "@xeplr/connections": "^0.5.0",
