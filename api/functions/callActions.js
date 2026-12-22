@@ -89,6 +89,17 @@ function listsIn(payload) {
   return out;
 }
 
+// {{item}} / {{item.sku}}: a value of each item of the action's list (Items from).
+var ITEM_VALUE = /\{\{\s*item(\.|\s*\}\})/;
+
+/** "set Items from to items" — the call's lists, to pick from; or how to get one. */
+function itemsHint(payload) {
+  var names = payload ? Array.from(listsIn(payload).keys()) : [];
+  if (names.length === 1) return 'set Items from to "' + names[0] + '" (a row for each of its items)';
+  if (names.length) return 'set Items from to the list it is: ' + names.map(function(n) { return '"' + n + '"'; }).join(', ');
+  return 'set Items from to the list in the call (its latest has none)';
+}
+
 /** An action's item values, from its call's list (`itemsFrom`), first item: [{ id: 'item.sku', name }]; [] with no list. */
 async function itemChoices(a, call) {
   if (!a || !a.itemsFrom || !call) return [];
@@ -273,6 +284,9 @@ register({
     }
     var row = database.rowOf(m, mapping, data, new Date(), {});
     var said = 'With ' + call.from + ': ' + rowText(row) + '.';
+    // {{item.…}} with no Items from: there is no item, so those columns are blank — say why, and which list.
+    var itemCols = mapping.filter(function(c) { return ITEM_VALUE.test(c.value || ''); }).map(function(c) { return c.column; });
+    if (itemCols.length) said += ' ' + itemCols.join(', ') + (itemCols.length === 1 ? ' is' : ' are') + ' blank: {{item.…}} is each item of a list, and the action has no Items from — ' + itemsHint(call.payload) + '.';
     if (a.eachCall === 'update') {
       var keyCol = mapping.filter(function(c) { return c.column.toLowerCase() === String(a.keyColumn || '').toLowerCase(); })[0];
       if (!keyCol) said += ' The key column "' + a.keyColumn + '" needs a value: add it to the columns.';
@@ -384,6 +398,14 @@ register({
     if (from.toLowerCase() === 'a new unique id') from = database.NEW_ID;
     v.value = String(v.value || '').trim() || (from ? '{{' + from + '}}' : '');
     if (!v.value) ctx.reject('Say what goes in it: a value of the call, words, or both', { field: 'value' });
+    // {{item.…}} needs the action's Items from: without it there is no item, and the column is always blank.
+    if (ITEM_VALUE.test(v.value)) {
+      var act = await factory.table('call_actions', { user: ctx.user }).where({ id: String(v.callActionId || '') }).first();
+      if (act && !act.itemsFrom) {
+        var c0 = await callOf(act);
+        ctx.reject('{{item.…}} is each item of a list, and this action has no Items from — ' + itemsHint(c0 && c0.payload) + '. Or use {{items.0.…}} for the first item only', { field: 'value' });
+      }
+    }
     var one = /^\{\{\s*([^{}]+?)\s*\}\}$/.exec(v.value);
     v.valueFrom = one ? one[1] : '';
     if (database.takesNewId({ value: v.value })) {

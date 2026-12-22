@@ -736,6 +736,13 @@ test('an order and its items: a row for each item, one id shared by the call\'s 
   var col = function(a, c, w) { return records.save('call_action_column_edit', { values: { callActionId: a.id, columnName: c, value: w } }, ADMIN, ACCESS); };
   await col(order, 'ref', '{{$newId.order}}');
   await col(order, 'kind', 'order {{order_id}}');
+  // {{item.…}} on an action with no Items from: refused, naming the list to pick — never a column that is always blank.
+  await assert.rejects(col(order, 'sku', '{{item.sku}}'), /no Items from — set Items from to "lines"/);
+  // One saved before this rule: Try it says why it is blank.
+  await knex('call_action_columns').insert({ id: 'zz-item-col', callActionId: String(order.id), columnName: 'sku', value: '{{item.sku}}', isActive: true, mtId1: '*', recordCreatedDate: new Date(), recordModifiedDate: new Date() });
+  var blank = await fns.press('call_action_edit', 'tryLastCall', { id: order.id }, ADMIN, ACCESS);
+  assert.match(blank.message, /sku is blank: \{\{item\.…\}\} is each item of a list, and the action has no Items from — set Items from to "lines"/);
+  await knex('call_action_columns').where({ id: 'zz-item-col' }).del();
   var filled = await fns.press('call_action_edit', 'fillColumns', { id: items.id }, ADMIN, ACCESS);
   assert.match(filled.message, /added 2: sku ← \{\{item\.sku\}\}, qty ← \{\{item\.qty\}\}\./, 'the item\'s own values by name');
   await col(items, 'ref', '{{$newId.order}}');
