@@ -86,7 +86,7 @@ function about(encrypt, decrypt) {
     AUTH_TENANT_HEADER: { kind: 'derived', from: [], derive: function() { return 'none'; }, label: 'Company header for roles', locked: 'Part of how this app was generated.' },
     AUTH_REGISTER_ROLES: { kind: 'derived', from: [], derive: function() { return 'Viewer'; }, label: 'Role of a new sign-up' },
     // Every route is in the catalog (routes/catalog.js, migrations-auth, test/catalog.test.js), so auth refuses one that is not.
-    AUTH_ROUTES: { kind: 'derived', from: [], derive: function() { return 'closed'; }, label: 'Routes without a permission row',
+    AUTH_ROUTES: { kind: 'derived', optional: true, from: [], derive: function() { return 'closed'; }, label: 'Routes without a permission row',
       locked: 'closed: a route with no apis row, or no role mapped, is refused (403) — every route of this app has one.' },
     XEPLR_AUTH_MIGRATIONS: { kind: 'derived', from: [],
       derive: function() { return './node_modules/@xeplr/factory/migrations-auth,./node_modules/@xeplr/workflow-api/migrations-auth,./node_modules/@xeplr/connections/migrations-auth,./migrations-auth'; },
@@ -120,7 +120,7 @@ function about(encrypt, decrypt) {
 
 /** The schema for an env as it stands (mail is asked only when it goes out over SMTP). */
 function schemaFor(env, required, encrypt, decrypt) {
-  var core = required.concat(CONNECTIONS, ['AUTH_INVITE_URL', 'LOG_DIR']);
+  var core = required.concat(CONNECTIONS, ['AUTH_INVITE_URL', 'LOG_DIR', 'AUTH_ROUTES']);
   var lists = { core: core };
   if ((env.EMAIL_PROVIDER || 'smtp') === 'smtp') lists.email = SMTP;
   return setup.fromRequired(lists, about(encrypt, decrypt), {
