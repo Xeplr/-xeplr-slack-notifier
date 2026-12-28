@@ -14,7 +14,7 @@ The API (`@xeplr/base-apis`) and the sign-in service (`@xeplr/auth`), with this 
 | `npm run check-env` | check every required setting is present |
 | `npx xeplr-factory screens screens/<form>/<form>.entity.json -o screens/<form> --no-pages` | a form's screens, server functions and model from its spec |
 | `npx xeplr-factory validate <screen>.json` | check a screen document |
-| `npm test` | the notifier end to end (its own Postgres database, made and dropped; a local stand-in for Slack) and the access catalog check |
+| `npm test` | the notifier end to end (its own Postgres database, made and dropped; a local stand-in for Slack), the access catalog check, and `test/catalog.test.js`: every route is in the catalog — each router against its catalog, and `findGaps` over the real routes and the real migrations (needs the auth login of `development.env`) |
 
 ## Layout
 
@@ -28,8 +28,8 @@ The API (`@xeplr/base-apis`) and the sign-in service (`@xeplr/auth`), with this 
 | `routes/appSettings.js` | **App settings** — `/api/app-settings` (`@xeplr/setup` `settingsRouter`): Super Admin only (`requireApi` + role), audited into `settings_audit` (`migrations/0002`), names only; restarts the API (exit 75) |
 | `../deploy/*.service` | systemd units, `Restart=always` — how a saved setting takes effect; rendered per release by `../deploy/install.sh` |
 | `../deploy/` | `bundle.sh` → a zip; on the server its `activate.sh` installs, switches, health-checks, rolls back (`../deploy/README.md`). Under it the settings are `<root>/shared/production.env`, which `setup.schema.js` `config()` writes too (`alsoWrite`) |
-| `app.js` | the Express app: the auth gate, and the routes |
-| `routes/index.js` | this app's own routes — every data address under `/api` |
+| `app.js` | the Express app: the auth gate, and the routes — `mounts()`, every router with its catalog (registered with auth at startup). Auth runs `AUTH_ROUTES=closed`: a route with no catalog row or no role is refused to everyone (403 `NOT_IN_CATALOG` / `NOT_MAPPED`), and `test/catalog.test.js` keeps every route in |
+| `routes/index.js` | this app's own routes — every data address under `/api`; each one listed in `routes/catalog.js` with its label row (`migrations-auth/0010_api_status.sql`: every role) |
 | `lib/notifier.js` | the notifier's part: its one workflow (`keepWorkflow` at start: a call → `notify`), the hook source (a hook id → the notification, its API key and secret's hash, its lines with their designs and senders), new keys and secrets, samples for the designer, what uses a design. Senders post to `@xeplr/workflow-api`'s `POST /api/workflow/public/hooks/:hookId` (public: `publicPaths` in `app.js`) |
 | `app.js` → `/api/factory/text`, `/api/factory/slack` | the text and Slack designers' routes, served by `@xeplr/factory`'s router (a design, samples, channels, Send a test); their `apis` rows are in `@xeplr/factory/migrations-auth`, listed in `XEPLR_AUTH_MIGRATIONS` |
 | `functions/slack.js` | what the notifier's screens name: hook ids and API keys, New secret, the address panel, channel and value suggestions, the Designs and Calls lists, Delete and Send again |
