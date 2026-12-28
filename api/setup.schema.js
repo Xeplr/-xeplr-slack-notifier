@@ -85,6 +85,9 @@ function about(encrypt, decrypt) {
       locked: 'Keeps this app\'s sign-in keys apart from other apps on the same Redis.' },
     AUTH_TENANT_HEADER: { kind: 'derived', from: [], derive: function() { return 'none'; }, label: 'Company header for roles', locked: 'Part of how this app was generated.' },
     AUTH_REGISTER_ROLES: { kind: 'derived', from: [], derive: function() { return 'Viewer'; }, label: 'Role of a new sign-up' },
+    // Every route is in the catalog (routes/catalog.js, migrations-auth, test/catalog.test.js), so auth refuses one that is not.
+    AUTH_ROUTES: { kind: 'derived', from: [], derive: function() { return 'closed'; }, label: 'Routes without a permission row',
+      locked: 'closed: a route with no apis row, or no role mapped, is refused (403) — every route of this app has one.' },
     XEPLR_AUTH_MIGRATIONS: { kind: 'derived', from: [],
       derive: function() { return './node_modules/@xeplr/factory/migrations-auth,./node_modules/@xeplr/workflow-api/migrations-auth,./node_modules/@xeplr/connections/migrations-auth,./migrations-auth'; },
       label: 'Sign-in permission files', locked: 'The permission files this app ships, in order.' },
