@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@xeplr/actions": "^2.36.0",
-    "@xeplr/auth": "^1.15.0",
+    "@xeplr/auth": "^1.15.1",
     "@xeplr/base-apis": "^3.3.4",
     "@xeplr/connections": "^0.9.0",
     "@xeplr/db": "^1.3.1",
