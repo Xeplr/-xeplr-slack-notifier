@@ -34,8 +34,12 @@ router.get('/whoami', function(req, res) {
 //   var { genericRoute } = require('@xeplr/base-apis');
 //   router.use('/api/things', genericRoute({ key: 'thing', model: require('../models').Thing }));
 
-// Flows: @xeplr/workflow-api, at /api/workflow, running inside this API (see
-// routes/flows.js and workflow.js).
-router.use('/api/workflow', require('./flows'));
+// Flows (@xeplr/workflow-api, /api/workflow) are mounted by app.js with
+// workflow-api's catalog (routes/flows.js and workflow.js).
+//
+// A NEW ROUTE here gets its line in routes/catalog.js (base) and its label
+// row + role mappings in a new migrations-auth file — test/catalog.test.js
+// fails until both exist, and auth (AUTH_ROUTES=closed) refuses it to
+// everyone without them.
 
 module.exports = router;
